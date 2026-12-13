@@ -144,10 +144,25 @@ The trade-off is honest: `auto` is what makes an agent useful in a loop, and it
 is also the mode where a mistake or a prompt injection costs money without a
 human seeing it first. The limits and the small balance are the control.
 
-In `auto` mode an agent should quote before it spends: `send --dry-run` prints
-the terms, a real fee and a guard verdict, and the human confirms in chat before
-the real `send` runs. The confirmation is a ritual pause, not a security
-boundary — the limits and the small balance are the boundary.
+## How an agent spends
+
+An agent does not remember the flags. It reads `SKILL.md` and follows it. When
+you ask it to spend, it first quotes the payment and shows you the terms, the
+real fee, and whether the policy guards pass — then waits for your "yes".
+
+```console
+$ agent-pocket-money send --dry-run --network base --asset USDC --to 0x71C9A4b1C37D1f3B2c1D0e9f8a7b6c5d4e3f4E21 --amount 0.05
+network: base (sepolia)
+asset:   USDC
+to:      0x71C9A4b1C37D1f3B2c1D0e9f8a7b6c5d4e3f4E21
+amount:  0.05
+fee est: 0.000012 ETH (not counted against the limit)
+would send: yes
+```
+
+Only after your confirmation does the agent run the real send with the same
+four flags. The confirmation is a ritual pause, not a security boundary — the
+limits and the small balance are the boundary.
 
 ## Safety
 
