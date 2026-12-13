@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo.png" width="100%" alt="agent-pocket-money">
+</p>
+
 <h1 align="center">agent-pocket-money</h1>
 
 <p align="center">
