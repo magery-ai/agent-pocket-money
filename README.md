@@ -74,20 +74,6 @@ fee:     0.000012 ETH
 outcome: settled
 ```
 
-### Not for
-
-- Not a treasury. Pocket money only. Keep the balance small.
-- Not a custodian. Keys live on disk at `~/.agent-pocket-money`.
-- Not a boundary against a shell. A shell-capable agent can read the key file or rewrite the policy. The policy stops mistakes and prompt injection, not an attacker with shell.
-- Windows is not supported in v0.1 by design: POSIX file modes and the single-writer lock have no honest equivalent on NTFS.
-
-### Why not a wallet
-
-- A wallet asks a human to hold value. This asks a human to set a limit.
-- A wallet is built for a person at a screen. This is built for an agent in a loop.
-- A wallet hides the machinery. This ships the source: no build step, ≤150 lines
-  per file, exact dependency pins.
-
 ## Quick start
 
 Requires Node.js ≥ 22.18 on Linux or macOS.
@@ -123,6 +109,20 @@ npx @magery-ai/agent-pocket-money balance
 
 Use the global install for `agent-pocket-money install` and
 `agent-pocket-money create`, because the skill lives in the package.
+
+### Not for
+
+- Not a treasury. Pocket money only. Keep the balance small.
+- Not a custodian. Keys live on disk at `~/.agent-pocket-money`.
+- Not a boundary against a shell. A shell-capable agent can read the key file or rewrite the policy. The policy stops mistakes and prompt injection, not an attacker with shell.
+- Windows is not supported in v0.1 by design: POSIX file modes and the single-writer lock have no honest equivalent on NTFS.
+
+### Why not a wallet
+
+- A wallet asks a human to hold value. This asks a human to set a limit.
+- A wallet is built for a person at a screen. This is built for an agent in a loop.
+- A wallet hides the machinery. This ships the source: no build step, ≤150 lines
+  per file, exact dependency pins.
 
 ## Modes
 
@@ -185,6 +185,8 @@ small balance is the real control.
 | `agent-pocket-money install --agent <name>` | Copy the skill into an agent's skills root. |
 | `agent-pocket-money uninstall --agent <name>` | Remove only the files `agent-pocket-money install` wrote. |
 
+Approval request ids are ULIDs: 26 characters, uppercase, for example `01M9PXX2WRKSH7EV56HREYDRY5`. Copy the id from the `send` output.
+
 `--json` is available on `balance`, `history`, `status`, `send`, `cancel`,
 `pending` and `policy` for machine-readable output with stable field names;
 human output stays the default.
@@ -201,7 +203,7 @@ human output stays the default.
 | `5` | Outcome unknown; for `status`, no record at the node |
 | `6` | Insufficient funds, including the fee |
 | `7` | Too many open signed transactions for this network |
-| `8` | Chain, RPC or preflight error before signing, or a broadcast the node definitively rejected after signing |
+| `8` | Chain, RPC or preflight error before signing, or a broadcast definitively rejected after signing |
 | `9` | Transaction reverted on chain |
 | `10` | Busy: another `agent-pocket-money` process holds the write lock; retry |
 | `11` | Approval required: show the human the request id and terms; nothing signed |
