@@ -1,7 +1,5 @@
 <p align="center">
-  <p align="center">
-    <img src="assets/logo.png" width="96" alt="agent-pocket-money logo">
-  </p>
+  <img src="assets/banner.png" width="100%" alt="agent-pocket-money">
 </p>
 
 <h1 align="center">agent-pocket-money</h1>
