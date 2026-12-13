@@ -201,7 +201,7 @@ human output stays the default.
 | `5` | Outcome unknown; for `status`, no record at the node |
 | `6` | Insufficient funds, including the fee |
 | `7` | Too many open signed transactions for this network |
-| `8` | Chain, RPC or preflight error |
+| `8` | Chain, RPC or preflight error before signing, or a broadcast the node definitively rejected after signing |
 | `9` | Transaction reverted on chain |
 | `10` | Busy: another `agent-pocket-money` process holds the write lock; retry |
 | `11` | Approval required: show the human the request id and terms; nothing signed |
