@@ -26,7 +26,60 @@
 
 A local crypto wallet an AI agent can spend from, on Solana Devnet and Base
 Sepolia, under a policy file that denies everything until a human edits it.
-Nothing is held in the cloud. Nothing is signed before the policy allows it.
+
+### Two ways to use it
+
+**The agent pays on its own (`auto`).** In a loop, unattended, inside limits you
+set: API calls, paid endpoints, inference.
+
+**The agent asks, the human pays (`confirm`).** The agent prepares the payment.
+The human types the amount in a terminal, and the agent sends it.
+
+### What it looks like
+
+```console
+$ agent-pocket-money send --network base --asset USDC --to 0x71C9A4b1C37D1f3B2c1D0e9f8a7b6c5d4e3f4E21 --amount 0.05
+approval required
+request: 01M9PXX2WRKSH7EV56HREYDRY5
+network: base (sepolia)
+asset:   USDC
+to:      0x71C9A4b1C37D1f3B2c1D0e9f8a7b6c5d4e3f4E21
+amount:  0.05
+fee est: 0.000012 ETH (not counted against the limit)
+expires: 2026-12-13T05:42:11.000Z (15 minutes)
+nothing was signed.
+
+ask the human to run:
+  agent-pocket-money approve 01M9PXX2WRKSH7EV56HREYDRY5
+
+$ agent-pocket-money approve 01M9PXX2WRKSH7EV56HREYDRY5
+request: 01M9PXX2WRKSH7EV56HREYDRY5
+network: base (sepolia)
+asset:   USDC
+to:      0x71C9A4b1C37D1f3B2c1D0e9f8a7b6c5d4e3f4E21
+amount:  0.05
+remaining today: 0.50 USDC
+expires: 2026-12-13T05:42:11.000Z
+type the amount to approve: 0.05
+approved 01M9PXX2WRKSH7EV56HREYDRY5
+next: agent-pocket-money send --request 01M9PXX2WRKSH7EV56HREYDRY5
+
+$ agent-pocket-money send --request 01M9PXX2WRKSH7EV56HREYDRY5
+sent
+hash:    0x9f2c4d6e8a1b3c5d7e9f0a2b4c6d8e1f3a5b7c9d0e2f4a6b8c1d3e5f7a9b0c2d
+network: base (sepolia)
+asset:   USDC
+amount:  0.05
+fee:     0.000012 ETH
+outcome: settled
+```
+
+### Not for
+
+- Not a treasury. Pocket money only. Keep the balance small.
+- Not a custodian. Keys live on disk at `~/.agent-pocket-money`.
+- Not a boundary against a shell. A shell-capable agent can read the key file or rewrite the policy. The policy stops mistakes and prompt injection, not an attacker with shell.
+- Windows is not supported in v0.1 by design: POSIX file modes and the single-writer lock have no honest equivalent on NTFS.
 
 ### Why not a wallet
 
@@ -41,7 +94,7 @@ Requires Node.js ≥ 22.18 on Linux or macOS.
 
 ```sh
 npm install -g @magery-ai/agent-pocket-money
-agent-pocket-money install --agent claude        # or openclaw / codex
+agent-pocket-money install --agent claude        # or openclaw / codex; copies only SKILL.md + references/
 agent-pocket-money create
 ```
 
@@ -57,6 +110,8 @@ the next command to run.
 `agent-pocket-money create` prints both addresses and the policy path, then
 stops: the policy is closed until a human edits it.
 
+The skill follows the agentskills.io spec, so an agent reads it natively.
+
 The state home is `~/.agent-pocket-money`, overridable with
 `AGENT_POCKET_MONEY_HOME`.
 
@@ -71,7 +126,11 @@ Use the global install for `agent-pocket-money install` and
 
 ## Modes
 
-One field in the policy file decides how a send reaches a signature:
+One field in the policy file decides how a send reaches a signature, and the two
+scenarios above are the two paths. `confirm` is the human-pays-on-request path:
+the agent prepares a payment and a human approves it in a terminal. `auto` is
+the agent-pays-in-a-loop path: the guards run and the transfer is signed with no
+prompt. The table is the whole difference.
 
 | Mode | On `agent-pocket-money send` | Best for |
 |---|---|---|
@@ -195,3 +254,10 @@ for you.
 - [LICENSE](LICENSE)
 - [SKILL.md](skills/agent-pocket-money/SKILL.md)
 - [CHANGELOG.md](CHANGELOG.md)
+
+## Related work
+
+- [x402](https://github.com/x402-foundation/x402) — open standard for HTTP 402 payments; per-request billing for APIs and agents.
+- [L402](https://github.com/lightninglabs/L402) — Lightning micropayments plus macaroons for pay-per-request API access.
+- [AgentKit](https://github.com/coinbase/agentkit) — Coinbase's toolkit for giving agents wallets and onchain actions.
+- [AP2](https://github.com/google-agentic-commerce/AP2) — Agent Payments Protocol for agent-initiated payments with verifiable mandates.
