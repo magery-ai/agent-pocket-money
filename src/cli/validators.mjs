@@ -9,6 +9,7 @@ import { UsageError } from '../shared/errors.mjs';
  * @property {boolean} debug
  * @property {boolean} json
  * @property {boolean} unresolved
+ * @property {boolean} dryRun
  * @property {string | undefined} network
  * @property {string | undefined} asset
  * @property {string | undefined} to
@@ -18,7 +19,7 @@ import { UsageError } from '../shared/errors.mjs';
  * @property {string | undefined} agent
  */
 /** @typedef {{ command: string | null, positionals: string[], flags: Flags }} Parsed */
-/** @typedef {{ kind: 'plain', network: string, asset: string, to: string, amount: string } | { kind: 'request', id: string, network?: string }} SendArgs */
+/** @typedef {{ kind: 'plain', network: string, asset: string, to: string, amount: string, dryRun?: boolean } | { kind: 'request', id: string, network?: string }} SendArgs */
 
 /**
  * Plain send needs all four terms; `--request` takes its terms from the pending
@@ -31,15 +32,16 @@ export function validateSendArgs(parsed) {
   noPositionals(parsed, 'send');
   const { flags } = parsed;
   if (flags.request !== undefined) {
+    if (flags.dryRun === true) {
+      throw new UsageError('usage', 'usage: send --request does not accept --dry-run', { flag: 'dry-run' });
+    }
     for (const key of /** @type {const} */ (['asset', 'to', 'amount'])) {
       if (flags[key] !== undefined) {
         throw new UsageError('usage', `usage: send --request does not accept --${key}`, { flag: key });
       }
     }
     const network = flags.network === undefined ? undefined : assertNetwork(flags.network);
-    return network === undefined
-      ? { kind: 'request', id: flags.request }
-      : { kind: 'request', id: flags.request, network };
+    return { kind: 'request', id: flags.request, ...(network === undefined ? {} : { network }) };
   }
 
   const missing = (/** @type {ValueKey[]} */ (['network', 'asset', 'to', 'amount']))
@@ -57,6 +59,7 @@ export function validateSendArgs(parsed) {
     asset: /** @type {string} */ (flags.asset),
     to: /** @type {string} */ (flags.to),
     amount: /** @type {string} */ (flags.amount),
+    ...(flags.dryRun === true ? { dryRun: true } : {}),
   };
 }
 

@@ -248,6 +248,14 @@ solana (devnet): 7xKX...
 
 ### send
 
+To quote without paying:
+
+```sh
+agent-pocket-money send --dry-run --network solana --asset USDC --to 9yP... --amount 1.25
+```
+
+It prints the terms, a real fee estimate and a guard verdict, and exits 0 (or the guard's code) without signing, writing the ledger, or creating a pending file.
+
 In `confirm` mode:
 
 ```sh
@@ -479,6 +487,12 @@ These are not negotiable:
   intend to fill in later. An approval is bound to one exact intent.
 - Never present an approval as a formality. Show the network, asset, recipient,
   amount, fee estimate and expiry before the human types.
+- When the human asks to spend in chat, quote first and confirm before sending:
+  run `agent-pocket-money send --dry-run --network <n> --asset <a> --to <addr>
+  --amount <x>`, show the network, asset, recipient, amount, fee and verdict,
+  and wait for an explicit "yes". Send only after that confirmation, with the
+  same four flags. A denied quote (3/4/6) means stop: tell the human the exact
+  policy key or shortfall, never split or retry to evade a limit.
 - Never edit the ledger or delete a pending file by hand; use
   `agent-pocket-money cancel <id>`. Never replay an approval for different terms.
 - Do not use a payment to test whether a policy works. A denial is an answer.

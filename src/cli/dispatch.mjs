@@ -1,17 +1,17 @@
 import { createWallet } from '../ops/create.mjs';
 import { importKey } from '../ops/import.mjs';
 import { showReceive } from '../ops/receive.mjs';
-import { send } from '../ops/send.mjs';
 import { defaultAdapters } from '../net/index.mjs';
 import { resolveHome } from '../shared/paths.mjs';
 import { UsageError } from '../shared/errors.mjs';
-import { parseArgs, validateImportArgs, validateReceiveArgs, validateSendArgs } from './args.mjs';
+import { parseArgs, validateImportArgs, validateReceiveArgs } from './args.mjs';
 import { reportError } from './fail.mjs';
 import { HELP, packageVersion } from './help.mjs';
 import { runApproval } from './approval-commands.mjs';
 import { runInstall } from './install-commands.mjs';
 import { runRead } from './read-commands.mjs';
-import { renderCreateHuman, renderImportHuman, renderReceiveHuman, renderSendHuman, renderSendJson } from './render.mjs';
+import { runSend } from './send-command.mjs';
+import { renderCreateHuman, renderImportHuman, renderReceiveHuman } from './render.mjs';
 
 /** @typedef {import('../net/adapter.mjs').ChainAdapter} ChainAdapter */
 /** @typedef {{ solana: ChainAdapter, base: ChainAdapter }} Adapters */
@@ -105,31 +105,8 @@ async function run(parsed, context, stdout) {
     case 'history':
     case 'status':
       return runRead(command, parsed, context, stdout);
-    case 'send': {
-      const args = validateSendArgs(parsed);
-      if (args.kind === 'request') {
-        const result = await send({
-          home: context.home,
-          adapters: context.adapters,
-          now: context.now,
-          request: args.id,
-          network: args.network,
-        });
-        stdout(flags.json ? `${JSON.stringify(renderSendJson(result))}\n` : renderSendHuman(result));
-        return 0;
-      }
-      const result = await send({
-        home: context.home,
-        adapters: context.adapters,
-        now: context.now,
-        network: args.network,
-        asset: args.asset,
-        to: args.to,
-        amount: args.amount,
-      });
-      stdout(flags.json ? `${JSON.stringify(renderSendJson(result))}\n` : renderSendHuman(result));
-      return 0;
-    }
+    case 'send':
+      return runSend(parsed, context, stdout);
     case 'approve':
     case 'cancel':
     case 'pending':

@@ -10,8 +10,8 @@ Commands:
                                Import one network's key from a 0600 file
   balance [--network] [--json] Show balances and today's remaining limits
   receive --network <net>      Show the receive address
-  send --network <net> --asset <asset> --to <address> --amount <amount>
-                               Send under the policy
+  send --network <net> --asset <asset> --to <address> --amount <amount> [--dry-run]
+                               Send under the policy; --dry-run quotes only
   approve <id>                 Approve a pending request in a terminal
   cancel <id> [--json]         Cancel a pending request; signs nothing
   pending [--json]             List open approval requests

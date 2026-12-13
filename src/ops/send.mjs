@@ -13,8 +13,10 @@ import { requestSend } from './send-request.mjs';
  * The `send` wrapper (§11.1 mode separation). `request` routes to the approved
  * execution path. A plain send loads the policy and branches on `mode`:
  * `confirm` creates one approval request (exit `11` or a re-broadcast's exit
- * `5`), `auto` signs and broadcasts. `send` throws typed errors; `cli/exit.mjs`
- * stays the only code mapper and `dispatch` prints the carried result.
+ * `5`), `auto` signs and broadcasts. `send --dry-run` is a separate read-only
+ * quote in `send-dry-run.mjs` and never enters this path. `send` throws typed
+ * errors; `cli/exit.mjs` stays the only code mapper and `dispatch` prints the
+ * carried result.
  *
  * @param {{ home: string, adapters: Adapters, now?: Date, request?: string,
  *   network?: string, asset?: string, to?: string, amount?: string }} args

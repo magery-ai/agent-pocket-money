@@ -144,6 +144,11 @@ The trade-off is honest: `auto` is what makes an agent useful in a loop, and it
 is also the mode where a mistake or a prompt injection costs money without a
 human seeing it first. The limits and the small balance are the control.
 
+In `auto` mode an agent should quote before it spends: `send --dry-run` prints
+the terms, a real fee and a guard verdict, and the human confirms in chat before
+the real `send` runs. The confirmation is a ritual pause, not a security
+boundary — the limits and the small balance are the boundary.
+
 ## Safety
 
 - **Small balance.** Pocket money, not a treasury. Do not put a lot in.
@@ -175,7 +180,7 @@ small balance is the real control.
 | `agent-pocket-money import` | Import one network's private key from a `0600` file; creates the closed policy and ledger if absent. |
 | `agent-pocket-money balance` | Show on-chain balances and today's remaining limits. |
 | `agent-pocket-money receive` | Show the receive address for `--network`. |
-| `agent-pocket-money send` | Send under the policy; creates an approval request in `confirm` mode. An identical send reuses it: `existing request reused` when unapproved, `already approved; run send --request <id>` when approved. |
+| `agent-pocket-money send` | Send under the policy; creates an approval request in `confirm` mode. An identical send reuses it: `existing request reused` when unapproved, `already approved; run send --request <id>` when approved. `--dry-run` quotes without signing. |
 | `agent-pocket-money approve <id>` | The only interactive command: type the amount to approve a request. |
 | `agent-pocket-money cancel <id>` | Cancel one pending approval request; signs nothing. |
 | `agent-pocket-money pending` | List open approval requests. It never writes a live request; expired files are unlinked lazily, which is the only filesystem effect. |

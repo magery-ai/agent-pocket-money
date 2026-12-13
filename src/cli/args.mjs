@@ -9,6 +9,7 @@ import { UsageError } from '../shared/errors.mjs';
  * @property {boolean} debug
  * @property {boolean} json
  * @property {boolean} unresolved
+ * @property {boolean} dryRun
  * @property {string | undefined} network
  * @property {string | undefined} asset
  * @property {string | undefined} to
@@ -31,8 +32,8 @@ const VALUE_FLAGS = {
   '--request': 'request', '--key-file': 'keyFile', '--agent': 'agent',
 };
 
-/** @type {Record<string, 'json' | 'unresolved'>} */
-const BOOLEAN_FLAGS = { '--json': 'json', '--unresolved': 'unresolved' };
+/** @type {Record<string, 'json' | 'unresolved' | 'dryRun'>} */
+const BOOLEAN_FLAGS = { '--json': 'json', '--unresolved': 'unresolved', '--dry-run': 'dryRun' };
 
 /** The per-command allow-list also gates `--json` to the seven §8.1 commands. */
 /** @type {Record<Command, string[]>} */
@@ -41,7 +42,7 @@ const COMMAND_FLAGS = {
   import: ['--network', '--key-file'],
   balance: ['--network', '--json'],
   receive: ['--network'],
-  send: ['--network', '--asset', '--to', '--amount', '--request', '--json'],
+  send: ['--network', '--asset', '--to', '--amount', '--request', '--dry-run', '--json'],
   approve: [],
   cancel: ['--json'],
   pending: ['--json'],
@@ -63,7 +64,7 @@ export {
 /** @returns {Flags} */
 function emptyFlags() {
   return {
-    help: false, version: false, debug: false, json: false, unresolved: false,
+    help: false, version: false, debug: false, json: false, unresolved: false, dryRun: false,
     network: undefined, asset: undefined, to: undefined, amount: undefined,
     request: undefined, keyFile: undefined, agent: undefined,
   };

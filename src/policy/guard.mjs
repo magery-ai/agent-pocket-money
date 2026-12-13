@@ -1,6 +1,5 @@
-import { InsufficientFunds, PolicyDenied } from '../shared/errors.mjs';
-
-/** @typedef {{ maxPerSend: bigint, maxPerDay: bigint }} Limits */
+import { InsufficientFunds } from '../shared/errors.mjs';
+import { checkLimits, units } from './limits.mjs';
 
 /** The native asset that pays the fee on each network. */
 /** @type {Record<string, string>} */
@@ -28,26 +27,10 @@ const NATIVE_ASSET = { solana: 'SOL', base: 'ETH' };
  */
 export function checkGuards(input) {
   const {
-    policy, policyPath, network, asset, amount, fee,
-    isNative, nativeBalance, tokenBalance, spentToday, address,
+    network, asset, amount, fee,
+    isNative, nativeBalance, tokenBalance, address,
   } = input;
-  const limits = limitsAt(policy, network, asset);
-
-  if (amount > limits.maxPerSend) {
-    throw policyDenial(policyPath, network, asset, 'maxPerSend', {
-      amount: units(amount), limit: units(limits.maxPerSend),
-    });
-  }
-
-  const total = spentToday + amount;
-  if (total > limits.maxPerDay) {
-    throw policyDenial(policyPath, network, asset, 'maxPerDay', {
-      amount: units(amount),
-      spentToday: units(spentToday),
-      total: units(total),
-      limit: units(limits.maxPerDay),
-    });
-  }
+  checkLimits(input);
 
   if (isNative) {
     if (amount + fee > nativeBalance) {
@@ -85,38 +68,6 @@ export function checkGuards(input) {
 }
 
 /**
- * @param {Record<string, unknown>} policy
- * @param {string} network
- * @param {string} asset
- * @returns {Limits}
- */
-function limitsAt(policy, network, asset) {
-  const networks = /** @type {Record<string, Record<string, Limits>>} */ (policy);
-  return networks[network][asset];
-}
-
-/**
- * A denial names the policy path and the exact key that blocked it (§8.1).
- *
- * @param {string} policyPath
- * @param {string} network
- * @param {string} asset
- * @param {'maxPerSend' | 'maxPerDay'} field
- * @param {Record<string, string>} extra
- * @returns {PolicyDenied}
- */
-function policyDenial(policyPath, network, asset, field, extra) {
-  const key = `${network}.${asset}.${field}`;
-  const reason = field === 'maxPerSend' ? 'per-send-limit' : 'daily-limit';
-  const what = field === 'maxPerSend' ? 'per-send limit' : 'daily limit';
-  return new PolicyDenied(
-    reason,
-    `denied: amount exceeds the ${what} (policy: ${policyPath} key: ${key})`,
-    { policy: policyPath, key, ...extra },
-  );
-}
-
-/**
  * @param {string} asset short symbol the message must name
  * @param {string} cover what the balance failed to cover
  * @param {Record<string, string>} extra structured detail, including shortfall and address
@@ -130,12 +81,4 @@ function fundsError(asset, cover, extra) {
       + `shortfall ${shortfall} ${asset} base units; top up ${address}`,
     { asset, ...extra },
   );
-}
-
-/**
- * @param {bigint} value
- * @returns {string}
- */
-function units(value) {
-  return value.toString();
 }
