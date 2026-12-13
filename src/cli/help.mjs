@@ -1,0 +1,38 @@
+import { readFileSync } from 'node:fs';
+
+const USAGE = 'usage: agent-pocket-money <command> [options]';
+
+export const HELP = `${USAGE}
+
+Commands:
+  create                       Create both keys, a closed policy, and a ledger
+  import --network <net> --key-file <path>
+                               Import one network's key from a 0600 file
+  balance [--network] [--json] Show balances and today's remaining limits
+  receive --network <net>      Show the receive address
+  send --network <net> --asset <asset> --to <address> --amount <amount>
+                               Send under the policy
+  approve <id>                 Approve a pending request in a terminal
+  cancel <id> [--json]         Cancel a pending request; signs nothing
+  pending [--json]             List open approval requests
+  policy [--json]              Show the policy and remaining budget
+  history [--network] [--asset] [--unresolved] [--json]
+                               Show ledger rows, oldest first
+  status <hash> [--network] [--json]
+                               Ask the chain about one transaction
+  install --agent <agent>      Copy the skill into an agent's skills root
+  uninstall --agent <agent>    Remove only the files install wrote
+
+Global flags (before the command):
+  -h, --help                   Print this help and exit
+  -V, --version                Print the package version and exit
+  --debug                      Print stack traces to stderr only
+
+Networks: solana (Devnet), base (Sepolia). Testnets only in v0.1.
+`;
+
+/** @returns {string} */
+export function packageVersion() {
+  const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+  return String(pkg.version);
+}

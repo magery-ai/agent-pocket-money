@@ -1,0 +1,78 @@
+# Security Policy
+
+## Supported versions
+
+Security fixes land on the latest `0.1.x` release. Upgrade with
+`npm install -g @magery-ai/agent-pocket-money@latest`.
+
+v0.1 is testnet-only and holds pocket money. Do not put a large balance in it.
+
+## Reporting a vulnerability
+
+Report privately through GitHub Security Advisories:
+
+https://github.com/magery-ai/agent-pocket-money/security/advisories/new
+
+Do not open a public issue with reproduction details. If you cannot use the
+advisory form, open an issue that asks for a private channel and contains no
+vulnerability details.
+
+Please include:
+
+- the affected version (the npm version or `agent-pocket-money --version`),
+- the command or configuration that triggers it,
+- what an attacker gains — spend, key exposure, forged settlement, a policy
+  bypass, or an approval that can be replayed for different terms,
+- a minimal reproduction if you have one.
+
+We aim to acknowledge within five business days and to agree a disclosure date
+with you. This is a small project: that is a best-effort target, not an SLA.
+
+## Scope
+
+In scope: this package's code (`bin/`, `src/`, `skills/`) and the policy, ledger
+and approval boundary. The wallet is deliberately small, so a loss bounded by
+the policy caps and the wallet balance is the designed worst case, not a
+vulnerability.
+
+Out of scope: defects in the pinned upstream SDKs (report those upstream); a
+same-user shell process that can read the key files or rewrite the policy file;
+and the documented v0.1 limitations — Windows is unsupported, there is no
+backup, and a stuck Base nonce is cleared manually.
+
+## Threat model
+
+This section is the complete threat model. It is not a summary of an
+unpublished document.
+
+1. **What the policy protects.** The policy guards against mistakes and prompt
+   injection: a wrong amount, a wrong asset, a budget that is already spent, or
+   an address that arrived in text. Every send is checked against `maxPerSend`
+   and `maxPerDay` before anything is signed.
+2. **What it does not protect.** It does not protect against a same-user shell
+   process. Such a process can read the key files, rewrite the policy, or run
+   the CLI itself. The `0600` key mode and `0444` policy mode are deterrence,
+   not a boundary; the small balance is the real control.
+3. **Keys.** Key files are `0600` and live under `$AGENT_POCKET_MONEY_HOME`
+   (`~/.agent-pocket-money` by default). There is no password, no backup, no
+   export and no recovery in v0.1. Losing the key files loses the funds.
+4. **The ledger.** `ledger.jsonl` holds signed, broadcastable transactions.
+   Treat it as sensitive as a key file: `0600`, never committed, never shared,
+   never printed raw.
+5. **Approvals.** In `confirm` mode an approval is bound to one exact intent,
+   single-use, and cannot be replayed for different terms.
+   `agent-pocket-money approve` never signs and never broadcasts; it only marks
+   the request. The pending request file is `0600` deterrence, not a boundary: a
+   same-user shell process can edit its terms between `approve` and
+   `send --request`. The small balance is the control.
+6. **No silent retry.** An outcome that may have reached the network is
+   reported as unknown (exit `5`), never as failure. The wallet re-broadcasts
+   the identical bytes of the open row; it never rebuilds a transaction while a
+   signed row is open.
+
+## Safe harbor
+
+We will not pursue legal action for good-faith research that stays within the
+scope above, avoids privacy violations and service disruption, and gives us
+reasonable time to fix before disclosure. Test on testnet with your own wallet;
+do not touch other users' funds.

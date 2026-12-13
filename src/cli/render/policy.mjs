@@ -1,0 +1,75 @@
+import { isZero, padAmount, policyCell } from './format.mjs';
+
+/** @typedef {{ maxPerSend: string, maxPerDay: string }} AssetLimitStrings */
+/**
+ * @typedef {object} PolicyView
+ * @property {string} path
+ * @property {string} mode
+ * @property {Record<string, Record<string, AssetLimitStrings>>} limits
+ * @property {Record<string, Record<string, string>>} remainingToday
+ */
+
+/** @type {Array<[string, string[]]>} */
+const NETWORKS = [['solana', ['SOL', 'USDC']], ['base', ['ETH', 'USDC']]];
+
+/**
+ * The §8.1 policy block: path, mode, every limit, today's remaining budget, the
+ * exact keys a human would edit, and the human-only chmod/edit/chmod ritual.
+ * A closed asset prints `left 0.00 (closed)` (§6.1).
+ *
+ * @param {PolicyView} view
+ * @returns {string}
+ */
+export function renderPolicyHuman(view) {
+  /** @type {string[]} */
+  const lines = [`policy: ${view.path}`, `mode:   ${view.mode}`, ''];
+  for (const [network, assets] of NETWORKS) {
+    lines.push(network);
+    for (const symbol of assets) lines.push(assetLine(view, network, symbol));
+  }
+  lines.push(
+    '',
+    'to change a limit, ask the human to edit:',
+    `  ${view.path}`,
+    '  keys: solana.SOL.maxPerSend, solana.SOL.maxPerDay,',
+    '        solana.USDC.maxPerSend, solana.USDC.maxPerDay,',
+    '        base.ETH.maxPerSend, base.ETH.maxPerDay,',
+    '        base.USDC.maxPerSend, base.USDC.maxPerDay',
+    'for the human to change a limit:',
+    `  chmod 0644 ${view.path}`,
+    '  edit the JSON',
+    `  chmod 0444 ${view.path}`,
+  );
+  return `${lines.join('\n')}\n`;
+}
+
+/**
+ * The §8.1 JSON shape keeps the canonical limit and remaining strings; no
+ * presentation-only `closed` field is added.
+ *
+ * @param {PolicyView} view
+ * @returns {{ mode: string, path: string, limits: Record<string, Record<string, AssetLimitStrings>>, remainingToday: Record<string, Record<string, string>> }}
+ */
+export function renderPolicyJson(view) {
+  return {
+    mode: view.mode,
+    path: view.path,
+    limits: view.limits,
+    remainingToday: view.remainingToday,
+  };
+}
+
+/**
+ * @param {PolicyView} view
+ * @param {string} network
+ * @param {string} symbol
+ * @returns {string}
+ */
+function assetLine(view, network, symbol) {
+  const limits = view.limits[network][symbol];
+  const left = isZero(limits.maxPerDay)
+    ? '0.00 (closed)'
+    : padAmount(view.remainingToday[network][symbol]);
+  return `  ${symbol.padEnd(4)}  maxPerSend ${policyCell(padAmount(limits.maxPerSend))}`
+    + `maxPerDay ${policyCell(padAmount(limits.maxPerDay))}left ${left}`;
+}

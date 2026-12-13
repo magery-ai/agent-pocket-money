@@ -1,0 +1,23 @@
+{
+  "mode": "confirm",
+  "solana": {
+    "SOL": {
+      "maxPerSend": "0",
+      "maxPerDay": "0"
+    },
+    "USDC": {
+      "maxPerSend": "0",
+      "maxPerDay": "0"
+    }
+  },
+  "base": {
+    "ETH": {
+      "maxPerSend": "0",
+      "maxPerDay": "0"
+    },
+    "USDC": {
+      "maxPerSend": "0",
+      "maxPerDay": "0"
+    }
+  }
+}

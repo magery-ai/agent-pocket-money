@@ -1,0 +1,40 @@
+{
+  "name": "@magery-ai/agent-pocket-money",
+  "version": "0.1.0",
+  "description": "Pocket money for your AI agent: a local, policy-gated wallet for Solana Devnet and Base Sepolia, under limits a human sets.",
+  "type": "module",
+  "bin": {
+    "agent-pocket-money": "bin/agent-pocket-money.mjs"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "skills/",
+    "README.md",
+    "LICENSE",
+    "SECURITY.md",
+    "CHANGELOG.md",
+    "policy.example.json"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "typecheck": "tsc --noEmit",
+    "size": "node scripts/check-size.mjs",
+    "check-package": "node scripts/check-package.mjs",
+    "pack-install": "node scripts/check-install.mjs"
+  },
+  "dependencies": {
+    "@solana/kit": "8.6.0",
+    "@solana-program/system": "0.16.0",
+    "@solana-program/token": "0.18.0",
+    "viem": "2.58.13"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.0.2"
+  },
+  "license": "MIT"
+}
