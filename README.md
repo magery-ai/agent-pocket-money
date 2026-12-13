@@ -1,5 +1,7 @@
 <p align="center">
-  <!-- Logo placeholder: add assets/logo.png and replace this comment with the image tag. -->
+  <p align="center">
+    <img src="assets/logo.png" width="96" alt="agent-pocket-money logo">
+  </p>
 </p>
 
 <h1 align="center">agent-pocket-money</h1>
