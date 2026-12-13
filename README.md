@@ -161,7 +161,7 @@ Use the global install for `agent-pocket-money install` and
 - Not a boundary against a shell. A shell-capable agent can read the key file or rewrite the policy. The policy stops mistakes and prompt injection, not an attacker with shell.
 - Windows is not supported in v0.1 by design: POSIX file modes and the single-writer lock have no honest equivalent on NTFS.
 
-### Why not a wallet
+### Not a wallet for holding value
 
 - A wallet asks a human to hold value. This asks a human to set a limit.
 - A wallet is built for a person at a screen. This is built for an agent in a loop.
@@ -276,17 +276,6 @@ for you.
 - The ledger is append-only, and every signed transaction is durable before it
   is broadcast.
 - gitleaks runs over the full history in CI.
-
-## FAQ
-
-**Is this a wallet?**
-Not for holding value. Keys live on disk at `~/.agent-pocket-money`; no custodian, no backup in v0.1.
-
-**Can the agent drain it?**
-Only up to the policy limits, and the policy is closed by default. A shell-capable agent can rewrite the policy, so the small balance is the real control.
-
-**Windows?**
-Not supported in v0.1: POSIX file modes and the lock have no NTFS equivalent.
 
 ## Links
 
