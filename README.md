@@ -154,14 +154,14 @@ npx @magery-ai/agent-pocket-money balance
 Use the global install for `agent-pocket-money install` and
 `agent-pocket-money create`, because the skill lives in the package.
 
-### Not for
+## Not for
 
 - Not a treasury. Pocket money only. Keep the balance small.
 - Not a custodian. Keys live on disk at `~/.agent-pocket-money`.
 - Not a boundary against a shell. A shell-capable agent can read the key file or rewrite the policy. The policy stops mistakes and prompt injection, not an attacker with shell.
 - Windows is not supported in v0.1 by design: POSIX file modes and the single-writer lock have no honest equivalent on NTFS.
 
-### Not a wallet for holding value
+## Not a wallet for holding value
 
 - A wallet asks a human to hold value. This asks a human to set a limit.
 - A wallet is built for a person at a screen. This is built for an agent in a loop.

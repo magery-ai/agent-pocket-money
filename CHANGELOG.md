@@ -12,6 +12,8 @@ and this project adheres to
 
 - Two spending modes: `confirm`, with a typed single-use approval, and `auto`,
   inside per-send and per-day limits.
+- `send --dry-run` — a read-only quote that prints the terms, a real fee
+  estimate and a guard verdict without signing or writing the ledger.
 - A two-step approval flow with a 15-minute TTL; `send` never reads stdin.
 - `install` and `uninstall` for copying the skill into an agent's skills root.
 - `policy` and `pending` commands.
