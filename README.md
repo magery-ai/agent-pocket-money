@@ -74,6 +74,27 @@ fee:     0.000012 ETH
 outcome: settled
 ```
 
+## How an agent spends
+
+An agent does not remember the flags. It reads
+[SKILL.md](skills/agent-pocket-money/SKILL.md) and follows it. When
+you ask it to spend, it first quotes the payment and shows you the terms, the
+real fee, and whether the policy guards pass — then waits for your "yes".
+
+```console
+$ agent-pocket-money send --dry-run --network base --asset USDC --to 0x71C9A4b1C37D1f3B2c1D0e9f8a7b6c5d4e3f4E21 --amount 0.05
+network: base (sepolia)
+asset:   USDC
+to:      0x71C9A4b1C37D1f3B2c1D0e9f8a7b6c5d4e3f4E21
+amount:  0.05
+fee est: 0.000012 ETH (not counted against the limit)
+would send: yes
+```
+
+Only after your confirmation does the agent run the real send with the same
+four flags. The confirmation is a ritual pause, not a security boundary — the
+limits and the small balance are the boundary.
+
 ## Quick start
 
 Requires Node.js ≥ 22.18 on Linux or macOS.
@@ -144,26 +165,6 @@ The trade-off is honest: `auto` is what makes an agent useful in a loop, and it
 is also the mode where a mistake or a prompt injection costs money without a
 human seeing it first. The limits and the small balance are the control.
 
-## How an agent spends
-
-An agent does not remember the flags. It reads `SKILL.md` and follows it. When
-you ask it to spend, it first quotes the payment and shows you the terms, the
-real fee, and whether the policy guards pass — then waits for your "yes".
-
-```console
-$ agent-pocket-money send --dry-run --network base --asset USDC --to 0x71C9A4b1C37D1f3B2c1D0e9f8a7b6c5d4e3f4E21 --amount 0.05
-network: base (sepolia)
-asset:   USDC
-to:      0x71C9A4b1C37D1f3B2c1D0e9f8a7b6c5d4e3f4E21
-amount:  0.05
-fee est: 0.000012 ETH (not counted against the limit)
-would send: yes
-```
-
-Only after your confirmation does the agent run the real send with the same
-four flags. The confirmation is a ritual pause, not a security boundary — the
-limits and the small balance are the boundary.
-
 ## Safety
 
 - **Small balance.** Pocket money, not a treasury. Do not put a lot in.
@@ -195,7 +196,7 @@ small balance is the real control.
 | `agent-pocket-money import` | Import one network's private key from a `0600` file; creates the closed policy and ledger if absent. |
 | `agent-pocket-money balance` | Show on-chain balances and today's remaining limits. |
 | `agent-pocket-money receive` | Show the receive address for `--network`. |
-| `agent-pocket-money send` | Send under the policy; creates an approval request in `confirm` mode. An identical send reuses it: `existing request reused` when unapproved, `already approved; run send --request <id>` when approved. `--dry-run` quotes without signing. |
+| `agent-pocket-money send` | Send under the policy; creates an approval request in `confirm` mode. An identical send reuses it: `existing request reused` when unapproved, `already approved; run send --request <id>` when approved. `--dry-run` quotes without signing (see [How an agent spends](#how-an-agent-spends)). |
 | `agent-pocket-money approve <id>` | The only interactive command: type the amount to approve a request. |
 | `agent-pocket-money cancel <id>` | Cancel one pending approval request; signs nothing. |
 | `agent-pocket-money pending` | List open approval requests. It never writes a live request; expired files are unlinked lazily, which is the only filesystem effect. |
