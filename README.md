@@ -1,7 +1,7 @@
 <h1 align="center">agent-pocket-money</h1>
 
 <p align="center">
-  <strong>Pocket money for your AI agent — small, local, and under limits you set.</strong>
+  <strong>A wallet your agent can spend from — but only after you say yes.</strong>
 </p>
 
 <p align="center">
@@ -24,15 +24,17 @@
 
 <!-- Demo placeholder: add assets/demo.gif here when the recording exists. -->
 
-A local crypto wallet an AI agent can spend from, on Solana Devnet and Base
-Sepolia, under a policy file that denies everything until a human edits it.
+## What you get
+
+| What you want | How it happens |
+|---|---|
+| The agent spends on its own (`auto`) | A loop, unattended, inside `maxPerSend` / `maxPerDay` you set. For API calls, paid endpoints, inference. |
+| You approve each payment (`confirm`) | The agent quotes the terms and the real fee in chat, you say yes, it sends. The normal path for a first wallet. |
+| Nothing drains silently | Every send is signed only after the policy allows it, and the ledger records it before broadcast. |
+
+This is not a wallet for holding value — it is pocket money with the safety on by default.
 
 ## How spending works
-
-An agent can pay on its own (`auto`): in a loop, unattended, inside limits you
-set, for API calls, paid endpoints, inference. The normal path for a first
-wallet is the human approving each payment: the agent quotes in chat, the human
-says yes, and the agent sends.
 
 Before it spends, a quote looks like this:
 
@@ -53,22 +55,16 @@ For a human working in a shell rather than in chat, the CLI also supports a
 terminal-only approval: `agent-pocket-money approve <id>`, then
 `agent-pocket-money send --request <id>`.
 
-One policy field decides which path a send takes:
-
-| Mode | On `send` |
-|---|---|
-| `confirm` (written by create) | Nothing is signed. A single-use approval request is written, the command prints the id and terms, and exits `11`. The human runs `agent-pocket-money approve <id>` and types the amount; then `agent-pocket-money send --request <id>` executes. |
-| `auto` | The guards run and the transfer is signed and broadcast. No prompt, no TTY, no stdin. |
-
-`confirm` is the default when the policy is created. There is no
-`confirmAbove` threshold in v0.1; a third state is deliberately deferred.
-
-The trade-off is honest: `auto` is what makes an agent useful in a loop, and it
-is also the mode where a mistake or a prompt injection costs money without a
-human seeing it first. The limits and the small balance are the control.
-
 The confirmation is a ritual pause, not a security boundary — the limits and
 the small balance are the boundary.
+
+## Where do I start
+
+| You are | Start here |
+|---|---|
+| A human who wants to watch | [How spending works](#how-spending-works) — see the chat flow |
+| An agent about to spend | [SKILL.md](skills/agent-pocket-money/SKILL.md) — it is your manual |
+| A developer integrating | [Commands](#commands) and [Exit codes](#exit-codes) |
 
 ### What it looks like
 
@@ -177,6 +173,11 @@ Use the global install for `agent-pocket-money install` and
 - **No backup in v0.1.** The key files are the only copy. Losing them loses the
   funds; `create` says so.
 
+`confirm` is the default when the policy is created. There is no `confirmAbove`
+threshold in v0.1. `auto` is the mode where a mistake or prompt injection costs
+money without a human seeing it first — the limits and the small balance are the
+control.
+
 The honest limit: the policy protects against mistakes and prompt injection,
 not against a malicious agent with shell access. A shell-capable process can
 read the key file or rewrite the policy. That is deterrence, not a boundary. The
@@ -264,6 +265,17 @@ for you.
 - The ledger is append-only, and every signed transaction is durable before it
   is broadcast.
 - gitleaks runs over the full history in CI.
+
+## FAQ
+
+**Is this a wallet?**
+Not for holding value. Keys live on disk at `~/.agent-pocket-money`; no custodian, no backup in v0.1.
+
+**Can the agent drain it?**
+Only up to the policy limits, and the policy is closed by default. A shell-capable agent can rewrite the policy, so the small balance is the real control.
+
+**Windows?**
+Not supported in v0.1: POSIX file modes and the lock have no NTFS equivalent.
 
 ## Links
 
