@@ -59,6 +59,15 @@ For a human working in a shell rather than in chat, the CLI also supports a
 terminal-only approval: `agent-pocket-money approve <id>`, then
 `agent-pocket-money send --request <id>`.
 
+| Mode | On `send` |
+|---|---|
+| `confirm` (written by create) | Nothing is signed. A single-use request is written, the id and terms are printed, the command exits `11`. `approve <id>`, then `send --request <id>`. |
+| `auto` | The guards run and the transfer is signed and broadcast. No prompt, no TTY, no stdin. |
+
+The trade-off is honest: `auto` is what makes an agent useful in a loop, and it
+is also the mode where a mistake or a prompt injection costs money without a
+human seeing it first. The limits and the small balance are the control.
+
 The confirmation is a ritual pause, not a security boundary — the limits and
 the small balance are the boundary.
 
@@ -70,7 +79,7 @@ the small balance are the boundary.
 | An agent about to spend | [SKILL.md](skills/agent-pocket-money/SKILL.md) — it is your manual |
 | A developer integrating | [Commands](#commands) and [Exit codes](#exit-codes) |
 
-### What it looks like
+## What it looks like
 
 ```console
 $ agent-pocket-money send --network base --asset USDC --to 0x71C9A4b1C37D1f3B2c1D0e9f8a7b6c5d4e3f4E21 --amount 0.05
@@ -178,9 +187,7 @@ Use the global install for `agent-pocket-money install` and
   funds; `create` says so.
 
 `confirm` is the default when the policy is created. There is no `confirmAbove`
-threshold in v0.1. `auto` is the mode where a mistake or prompt injection costs
-money without a human seeing it first — the limits and the small balance are the
-control.
+threshold in v0.1.
 
 The honest limit: the policy protects against mistakes and prompt injection,
 not against a malicious agent with shell access. A shell-capable process can
