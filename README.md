@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.png" width="100%" alt="agent-pocket-money">
+  <img src="https://raw.githubusercontent.com/magery-ai/agent-pocket-money/main/assets/logo.png" width="100%" alt="agent-pocket-money">
 </p>
 
 <h1 align="center">agent-pocket-money</h1>
