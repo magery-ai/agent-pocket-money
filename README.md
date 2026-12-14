@@ -42,74 +42,54 @@ It holds pocket money, not savings. Every limit is closed until you open it.
 
 ## How spending works
 
-A new wallet starts in `confirm` mode. You ask the agent to pay, it quotes the terms, and nothing is signed:
+Money leaves the wallet two ways. The wallet, the policy and the limits are the same in both. The only difference is whether a human is there when the signature happens.
 
-```console
-$ agent-pocket-money send --network base --asset USDC --to 0x71C9A4b1C37D1f3B2c1D0e9f8a7b6c5d4e3f4E21 --amount 0.05
-approval required
-request: 01M9PXX2WRKSH7EV56HREYDRY5
-network: base (sepolia)
-asset:   USDC
-to:      0x71C9A4b1C37D1f3B2c1D0e9f8a7b6c5d4e3f4E21
-amount:  0.05
-fee est: 0.000012 ETH (not counted against the limit)
-expires: 2026-12-13T05:42:11.000Z (15 minutes)
-nothing was signed.
+### When you say yes
 
-ask the human to run:
-  agent-pocket-money approve 01M9PXX2WRKSH7EV56HREYDRY5
+You ask the agent to pay. It shows the terms, and nothing is signed yet:
 
-$ agent-pocket-money approve 01M9PXX2WRKSH7EV56HREYDRY5
-request: 01M9PXX2WRKSH7EV56HREYDRY5
-network: base (sepolia)
-asset:   USDC
-to:      0x71C9A4b1C37D1f3B2c1D0e9f8a7b6c5d4e3f4E21
-amount:  0.05
-remaining today: 0.50 USDC
-expires: 2026-12-13T05:42:11.000Z
-type the amount to approve: 0.05
-approved 01M9PXX2WRKSH7EV56HREYDRY5
-next: agent-pocket-money send --request 01M9PXX2WRKSH7EV56HREYDRY5
+```text
+you:    Send 0.05 USDC to 0x71C9A4b1C37D1f3B2c1D0e9f8a7b6c5d4e3f4E21 on Base.
 
-$ agent-pocket-money send --request 01M9PXX2WRKSH7EV56HREYDRY5
+agent:  approval required
+        request:  01M9PXX2WRKSH7EV56HREYDRY5
+        network:  base (sepolia)
+        asset:    USDC
+        amount:   0.05
+        fee est:  0.000012 ETH (not counted against the limit)
+        expires:  in 15 minutes
+        nothing was signed.
+
+you:    yes
+
+agent:  sent
+        hash:     0x9f2c4d6e8a1b3c5d7e9f0a2b4c6d8e1f3a5b7c9d0e2f4a6b8c1d3e5f7a9b0c2d
+        amount:   0.05 USDC
+        outcome:  settled
+```
+
+The request is single use. A wrong amount at the approval step rejects it, and an unapproved request expires in 15 minutes.
+
+In a terminal the same payment is three commands. `send` prints the request id, `approve <id>` asks you to type the amount, and `send --request <id>` signs and broadcasts. Add `--dry-run` to `send` to see the same quote and stop there, with nothing signed, no ledger row and no request file.
+
+### When the agent pays alone
+
+`auto` mode is the same wallet with no human in the loop. The agent calls `send`, the guards check the limits, and the payment goes out:
+
+```text
+$ agent-pocket-money send --network base --asset USDC --to 0x71C9A4b1C37D1f3B2c1D0e9f8a7b6c5d4e3f4E21 --amount 0.02
 sent
-hash:    0x9f2c4d6e8a1b3c5d7e9f0a2b4c6d8e1f3a5b7c9d0e2f4a6b8c1d3e5f7a9b0c2d
+hash:    0x4b8e1c9d7f2a60315c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b
 network: base (sepolia)
 asset:   USDC
-amount:  0.05
-fee:     0.000012 ETH
+amount:  0.02
+fee:     0.000009 ETH
 outcome: settled
 ```
 
-The human types the amount. A wrong amount rejects the approval. The request is single use, and it expires in 15 minutes.
+Inside the limits the agent is free, and outside them nothing is signed. That is what makes it useful in a loop. It is also the mode where a mistake or a prompt injection costs money before anyone looks, so the limits and the small balance are the whole boundary.
 
-The same three commands work outside chat. `send` prints the request id,
-`approve <id>` asks the human to type the amount, and `send --request <id>`
-signs and broadcasts.
-
-| Mode | On `send` |
-|---|---|
-| `auto` | The guards run and the transfer is signed and broadcast. No prompt, no TTY, no stdin. |
-| `confirm` (written by create) | Nothing is signed. A single-use request is written, the id and terms are printed, the command exits `11`. `approve <id>`, then `send --request <id>`. |
-
-The trade-off is honest: `auto` is what makes an agent useful in a loop, and it
-is also the mode where a mistake or a prompt injection costs money without a
-human seeing it first. Confirm mode is a pause, not a wall. The limits and the
-small balance are the boundary.
-
-To see the numbers before anyone signs, ask for a quote:
-
-```console
-$ agent-pocket-money send --dry-run --network base --asset USDC --to 0x71C9A4b1C37D1f3B2c1D0e9f8a7b6c5d4e3f4E21 --amount 0.05
-network: base (sepolia)
-asset:   USDC
-to:      0x71C9A4b1C37D1f3B2c1D0e9f8a7b6c5d4e3f4E21
-amount:  0.05
-fee est: 0.000012 ETH (not counted against the limit)
-would send: yes
-```
-
-A dry run never signs, never writes the ledger, and never creates a request.
+The mode is a field in `policy.json`. A new wallet is created in `confirm`.
 
 ## Where do I start
 
