@@ -106,6 +106,8 @@ agent-pocket-money install --agent claude        # or openclaw / codex; copies o
 agent-pocket-money create
 ```
 
+If the global install fails with `EACCES`, run `npm config set prefix ~/.npm-global` and retry — the package installs into your own home.
+
 Fund the new addresses from testnet faucets before the first send: SOL from
 https://faucet.solana.com, Base Sepolia ETH from
 https://www.alchemy.com/faucets/base-sepolia, USDC on both networks from

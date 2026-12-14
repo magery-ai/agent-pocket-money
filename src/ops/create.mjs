@@ -60,6 +60,7 @@ function humanLines(addresses, path) {
     '',
     'for the human:',
     `  chmod 0644 ${path}`,
+    '  edit the JSON',
     `  chmod 0444 ${path}`,
   ];
 }
