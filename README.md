@@ -33,53 +33,14 @@
 | What you want | How it happens |
 |---|---|
 | The agent spends on its own (`auto`) | A loop, unattended, inside `maxPerSend` / `maxPerDay` you set. For API calls, paid endpoints, inference. |
-| You approve each payment (`confirm`) | The agent quotes the terms and the real fee in chat, you say yes, it sends. The normal path for a first wallet. |
+| You approve each payment (`confirm`) | The agent quotes the terms and the real fee in chat, you say yes, it sends. The safe start. |
 | Nothing drains silently | Every send is signed only after the policy allows it, and the ledger records it before broadcast. |
 
 This is not a wallet for holding value — it is pocket money with the safety on by default.
 
 ## How spending works
 
-Before it spends, a quote looks like this:
-
-```console
-$ agent-pocket-money send --dry-run --network base --asset USDC --to 0x71C9A4b1C37D1f3B2c1D0e9f8a7b6c5d4e3f4E21 --amount 0.05
-network: base (sepolia)
-asset:   USDC
-to:      0x71C9A4b1C37D1f3B2c1D0e9f8a7b6c5d4e3f4E21
-amount:  0.05
-fee est: 0.000012 ETH (not counted against the limit)
-would send: yes
-```
-
-An agent does not remember the flags. It reads
-[SKILL.md](skills/agent-pocket-money/SKILL.md) and follows it.
-
-For a human working in a shell rather than in chat, the CLI also supports a
-terminal-only approval: `agent-pocket-money approve <id>`, then
-`agent-pocket-money send --request <id>`.
-
-| Mode | On `send` |
-|---|---|
-| `confirm` (written by create) | Nothing is signed. A single-use request is written, the id and terms are printed, the command exits `11`. `approve <id>`, then `send --request <id>`. |
-| `auto` | The guards run and the transfer is signed and broadcast. No prompt, no TTY, no stdin. |
-
-The trade-off is honest: `auto` is what makes an agent useful in a loop, and it
-is also the mode where a mistake or a prompt injection costs money without a
-human seeing it first. The limits and the small balance are the control.
-
-The confirmation is a ritual pause, not a security boundary — the limits and
-the small balance are the boundary.
-
-## Where do I start
-
-| You are | Start here |
-|---|---|
-| A human who wants to watch | [How spending works](#how-spending-works) — see the chat flow |
-| An agent about to spend | [SKILL.md](skills/agent-pocket-money/SKILL.md) — it is your manual |
-| A developer integrating | [Commands](#commands) and [Exit codes](#exit-codes) |
-
-## What it looks like
+A new wallet starts in `confirm` mode. You ask the agent to pay, it quotes the terms, and nothing is signed:
 
 ```console
 $ agent-pocket-money send --network base --asset USDC --to 0x71C9A4b1C37D1f3B2c1D0e9f8a7b6c5d4e3f4E21 --amount 0.05
@@ -118,6 +79,44 @@ fee:     0.000012 ETH
 outcome: settled
 ```
 
+The human types the amount. A wrong amount rejects the approval. The request is single use, and it expires in 15 minutes.
+
+The same three commands work outside chat. `send` prints the request id,
+`approve <id>` asks the human to type the amount, and `send --request <id>`
+signs and broadcasts.
+
+| Mode | On `send` |
+|---|---|
+| `auto` | The guards run and the transfer is signed and broadcast. No prompt, no TTY, no stdin. |
+| `confirm` (written by create) | Nothing is signed. A single-use request is written, the id and terms are printed, the command exits `11`. `approve <id>`, then `send --request <id>`. |
+
+The trade-off is honest: `auto` is what makes an agent useful in a loop, and it
+is also the mode where a mistake or a prompt injection costs money without a
+human seeing it first. Confirm mode is a pause, not a wall. The limits and the
+small balance are the boundary.
+
+To see the numbers before anyone signs, ask for a quote:
+
+```console
+$ agent-pocket-money send --dry-run --network base --asset USDC --to 0x71C9A4b1C37D1f3B2c1D0e9f8a7b6c5d4e3f4E21 --amount 0.05
+network: base (sepolia)
+asset:   USDC
+to:      0x71C9A4b1C37D1f3B2c1D0e9f8a7b6c5d4e3f4E21
+amount:  0.05
+fee est: 0.000012 ETH (not counted against the limit)
+would send: yes
+```
+
+A dry run never signs, never writes the ledger, and never creates a request.
+
+## Where do I start
+
+| You are | Start here |
+|---|---|
+| A human who wants to watch | [How spending works](#how-spending-works) — one full payment, start to finish |
+| An agent about to spend | [SKILL.md](skills/agent-pocket-money/SKILL.md) — it is your manual |
+| A developer integrating | [Commands](#commands) and [Exit codes](#exit-codes) |
+
 ## Quick start
 
 Requires Node.js ≥ 22.18 on Linux or macOS.
@@ -140,7 +139,8 @@ the next command to run.
 `agent-pocket-money create` prints both addresses and the policy path, then
 stops: the policy is closed until a human edits it.
 
-The skill follows the agentskills.io spec, so an agent reads it natively.
+An agent does not remember the flags. It reads SKILL.md and follows it. The skill
+follows the agentskills.io spec, so an agent reads it natively.
 
 The state home is `~/.agent-pocket-money`, overridable with
 `AGENT_POCKET_MONEY_HOME`.
