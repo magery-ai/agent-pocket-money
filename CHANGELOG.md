@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.2] - 2026-12-14
+
+### Added
+
+- First-run onboarding questionnaire in the skill: the agent asks the human for
+  the mode and the limits, then hands over the exact policy edit.
+
+### Fixed
+
+- `create` now prints the full policy-edit ritual (`chmod 0644`, edit the JSON,
+  `chmod 0444`), matching the `policy` command.
+- The README Quick start now points users to `npm config set prefix
+  ~/.npm-global` on an EACCES error.
+
 ## [0.1.1] - 2026-12-14
 
 ### Added
