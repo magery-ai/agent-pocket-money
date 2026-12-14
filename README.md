@@ -13,7 +13,6 @@
 <p align="center">
   <a href="https://github.com/magery-ai/agent-pocket-money/releases/latest"><img src="https://img.shields.io/github/v/release/magery-ai/agent-pocket-money?style=flat-square&color=1d5bb0&label=release" alt="Latest release"></a>
   <a href="https://github.com/magery-ai/agent-pocket-money/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-1d5bb0?style=flat-square" alt="MIT license"></a>
-  <a href="https://github.com/magery-ai/agent-pocket-money/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/magery-ai/agent-pocket-money/ci.yml?branch=main&style=flat-square&label=tests" alt="Tests"></a>
   <a href="https://agentskills.io"><img src="https://img.shields.io/badge/format-Agent%20Skills-1d5bb0?style=flat-square" alt="Agent Skills format"></a>
   <a href="https://www.npmjs.com/package/@magery-ai/agent-pocket-money"><img src="https://img.shields.io/npm/v/@magery-ai/agent-pocket-money?style=flat-square&color=1d5bb0&label=npm" alt="npm"></a>
   <a href="#platforms"><img src="https://img.shields.io/badge/platforms-linux%20%7C%20macos-1d5bb0?style=flat-square" alt="Linux and macOS"></a>
@@ -32,7 +31,7 @@
 
 | What you want | How it happens |
 |---|---|
-| The agent spends on its own (`auto`) | A loop, unattended, inside `maxPerSend` / `maxPerDay` you set. For API calls, paid endpoints, inference. |
+| The agent spends on its own (`auto`) | A loop, unattended, inside `maxPerSend` / `maxPerDay` you set. No prompt, no confirmation. |
 | You approve each payment (`confirm`) | The agent quotes the terms and the real fee in chat, you say yes, it sends. The safe start. |
 | Nothing drains silently | Every send is signed only after the policy allows it, and the ledger records it before broadcast. |
 
@@ -42,7 +41,7 @@ It holds pocket money, not savings. Every limit is closed until you open it.
 
 Money leaves the wallet two ways. The wallet, the policy and the limits are the same in both. The only difference is whether a human is there when the signature happens.
 
-### When you say yes
+### When you approve
 
 You ask the agent to pay. It shows the terms, and nothing is signed yet:
 
@@ -236,7 +235,7 @@ you no longer want, or wait for expiry.
 | macOS | arm64, x64 | supported |
 | Windows | any | not supported in v0.1 |
 
-Node.js 22 and 24 are tested in CI on both platforms.
+Node.js 22 and 24 are the supported versions.
 
 Windows is an explicit non-goal for v0.1: POSIX file modes (`0600`/`0444`) and
 the single-writer lock have no honest equivalent on NTFS. Claiming support
@@ -252,9 +251,8 @@ for you.
 
 - Plain ESM with JSDoc types. No build step: the file that runs is the file that
   was reviewed.
-- Every file under `src/`, `bin/` and `scripts/` is at most 150 lines, enforced
-  in CI.
+- Every file under `src/` and `bin/` is at most 150 lines. The largest is
+  exactly 150.
 - Exact dependency pins, no ranges. Four runtime dependencies in total.
 - The ledger is append-only, and every signed transaction is durable before it
   is broadcast.
-- gitleaks runs over the full history in CI.
