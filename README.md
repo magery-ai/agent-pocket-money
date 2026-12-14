@@ -5,7 +5,9 @@
 <h1 align="center">agent-pocket-money</h1>
 
 <p align="center">
-  <strong>A wallet your agent can spend from — but only after you say yes.</strong>
+  <strong>Pocket money for your AI agent.<br>
+  Small and local, with limits you set.<br>
+  It pays inside them on its own. Or it pays only after you say yes.</strong>
 </p>
 
 <p align="center">
@@ -36,7 +38,7 @@
 | You approve each payment (`confirm`) | The agent quotes the terms and the real fee in chat, you say yes, it sends. The safe start. |
 | Nothing drains silently | Every send is signed only after the policy allows it, and the ledger records it before broadcast. |
 
-This is not a wallet for holding value — it is pocket money with the safety on by default.
+It holds pocket money, not savings. Every limit is closed until you open it.
 
 ## How spending works
 
@@ -156,12 +158,12 @@ Use the global install for `agent-pocket-money install` and
 
 ## Not for
 
-- Not a treasury. Pocket money only. Keep the balance small.
+- Not a treasury. Keep the balance small.
 - Not a custodian. Keys live on disk at `~/.agent-pocket-money`.
 - Not a boundary against a shell. A shell-capable agent can read the key file or rewrite the policy. The policy stops mistakes and prompt injection, not an attacker with shell.
 - Windows is not supported in v0.1 by design: POSIX file modes and the single-writer lock have no honest equivalent on NTFS.
 
-## Not a wallet for holding value
+## Why not just use a wallet
 
 - A wallet asks a human to hold value. This asks a human to set a limit.
 - A wallet is built for a person at a screen. This is built for an agent in a loop.
