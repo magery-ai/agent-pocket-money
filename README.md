@@ -28,8 +28,6 @@
   <a href="#auditability">Auditability</a>
 </p>
 
-<!-- Demo placeholder: add assets/demo.gif here when the recording exists. -->
-
 ## What you get
 
 | What you want | How it happens |
@@ -176,6 +174,8 @@ not against a malicious agent with shell access. A shell-capable process can
 read the key file or rewrite the policy. That is deterrence, not a boundary. The
 small balance is the real control.
 
+Found a problem? Report it as described in [SECURITY.md](SECURITY.md).
+
 ## Commands
 
 | Command | What it does |
@@ -258,17 +258,3 @@ for you.
 - The ledger is append-only, and every signed transaction is durable before it
   is broadcast.
 - gitleaks runs over the full history in CI.
-
-## Links
-
-- [SECURITY.md](SECURITY.md)
-- [LICENSE](LICENSE)
-- [SKILL.md](skills/agent-pocket-money/SKILL.md)
-- [CHANGELOG.md](CHANGELOG.md)
-
-## Related work
-
-- [x402](https://github.com/x402-foundation/x402) — open standard for HTTP 402 payments; per-request billing for APIs and agents.
-- [L402](https://github.com/lightninglabs/L402) — Lightning micropayments plus macaroons for pay-per-request API access.
-- [AgentKit](https://github.com/coinbase/agentkit) — Coinbase's toolkit for giving agents wallets and onchain actions.
-- [AP2](https://github.com/google-agentic-commerce/AP2) — Agent Payments Protocol for agent-initiated payments with verifiable mandates.
