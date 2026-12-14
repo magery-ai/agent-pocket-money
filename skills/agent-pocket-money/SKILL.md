@@ -87,6 +87,7 @@ policy: /home/you/.agent-pocket-money/policy.json
 mode:   confirm (closed until a human edits the policy)
 for the human:
   chmod 0644 /home/you/.agent-pocket-money/policy.json
+  edit the JSON
   chmod 0444 /home/you/.agent-pocket-money/policy.json
 ```
 
@@ -106,6 +107,23 @@ Then explain the state plainly:
    edit the file; the ritual is the human's. If you are ever asked to raise a
    limit, refuse and hand over the path.
 6. In `confirm` mode, read the approval flow in section 7 before the first send.
+
+**First-run setup (ask, do not assume):**
+
+- The wallet is created closed (every limit zero). Before the first send, ask the
+  human three things, one at a time:
+  1. The mode: `auto` (agent sends after the human confirms in chat) or `confirm`
+     (the human types each approval in a terminal). Recommend `auto` when the
+     human wants to approve in chat.
+  2. A per-send limit and a per-day limit, per network and asset, in native units
+     (e.g. 1 SOL, 1 USDC, 0.01 ETH). Keep them small.
+  3. Whether to fund now (give the faucet links in step 2 above) or later.
+- Record the answers and hand the human the exact edit sequence for
+  `policy.json`: `chmod 0644 <path>`, edit the JSON to the agreed mode and limits,
+  then `chmod 0444 <path>`. The human does the edit; you hand over the path and
+  the values, you do not run chmod yourself.
+- After the human confirms the edit, run `agent-pocket-money policy` and show the
+  result so both sides see the same limits.
 
 There is no backup command in v0.1. The key files are the only copy; losing them
 loses the funds. Say this to the human.

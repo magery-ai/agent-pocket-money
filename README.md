@@ -118,7 +118,9 @@ rest. `agent-pocket-money install` copies only the skill (SKILL.md and its
 references/) into the agent's skills root, prints every path it wrote, and prints
 the next command to run.
 `agent-pocket-money create` prints both addresses and the policy path, then
-stops: the policy is closed until a human edits it.
+stops: the policy is closed until a human edits it. On first run the agent asks
+the human for the mode and the limits, then hands over the exact edit to open the
+policy.
 
 An agent does not remember the flags. It reads SKILL.md and follows it. The skill
 follows the agentskills.io spec, so an agent reads it natively.
