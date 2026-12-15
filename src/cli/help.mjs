@@ -12,7 +12,7 @@ Commands:
   receive --network <net>      Show the receive address
   send --network <net> --asset <asset> --to <address> --amount <amount> [--dry-run]
                                Send under the policy; --dry-run quotes only
-  approve <id>                 Approve a pending request in a terminal
+  approve <id> [--code <code>] Approve a pending request; --code needs no TTY
   cancel <id> [--json]         Cancel a pending request; signs nothing
   pending [--json]             List open approval requests
   policy [--json]              Show the policy and remaining budget

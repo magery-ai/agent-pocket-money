@@ -69,6 +69,8 @@ The request is single use. A wrong amount at the approval step rejects it, and a
 
 In a terminal the same payment is three commands. `send` prints the request id, `approve <id>` asks you to type the amount, and `send --request <id>` signs and broadcasts. Add `--dry-run` to `send` to see the same quote and stop there, with nothing signed, no ledger row and no request file.
 
+In chat, `send` also prints a one-time code. The human repeats that code, and the agent runs `agent-pocket-money approve <id> --code <CODE>`; a terminal user can still run `approve <id>` and type the amount. The code is a consent ritual, not a secret: it proves a human saw the terms.
+
 ### When the agent pays alone
 
 `auto` mode is the same wallet with no human in the loop. The agent calls `send`, the guards check the limits, and the payment goes out:

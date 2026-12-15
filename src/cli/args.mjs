@@ -1,7 +1,7 @@
 import { UsageError } from '../shared/errors.mjs';
 
 /** @typedef {'create' | 'import' | 'balance' | 'receive' | 'send' | 'approve' | 'cancel' | 'pending' | 'policy' | 'history' | 'status' | 'install' | 'uninstall'} Command */
-/** @typedef {'network' | 'asset' | 'to' | 'amount' | 'request' | 'keyFile' | 'agent'} ValueKey */
+/** @typedef {'network' | 'asset' | 'to' | 'amount' | 'request' | 'keyFile' | 'agent' | 'code'} ValueKey */
 /**
  * @typedef {object} Flags
  * @property {boolean} help
@@ -17,9 +17,9 @@ import { UsageError } from '../shared/errors.mjs';
  * @property {string | undefined} request
  * @property {string | undefined} keyFile
  * @property {string | undefined} agent
+ * @property {string | undefined} code
  */
 /** @typedef {{ command: Command | null, positionals: string[], flags: Flags }} Parsed */
-
 /** Global flags are recognized only before the command token (ruling R4). */
 /** @type {Record<string, 'help' | 'version' | 'debug'>} */
 const GLOBAL_FLAGS = {
@@ -29,7 +29,7 @@ const GLOBAL_FLAGS = {
 /** @type {Record<string, ValueKey>} */
 const VALUE_FLAGS = {
   '--network': 'network', '--asset': 'asset', '--to': 'to', '--amount': 'amount',
-  '--request': 'request', '--key-file': 'keyFile', '--agent': 'agent',
+  '--request': 'request', '--key-file': 'keyFile', '--agent': 'agent', '--code': 'code',
 };
 
 /** @type {Record<string, 'json' | 'unresolved' | 'dryRun'>} */
@@ -43,7 +43,7 @@ const COMMAND_FLAGS = {
   balance: ['--network', '--json'],
   receive: ['--network'],
   send: ['--network', '--asset', '--to', '--amount', '--request', '--dry-run', '--json'],
-  approve: [],
+  approve: ['--code'],
   cancel: ['--json'],
   pending: ['--json'],
   policy: ['--json'],
@@ -66,7 +66,7 @@ function emptyFlags() {
   return {
     help: false, version: false, debug: false, json: false, unresolved: false, dryRun: false,
     network: undefined, asset: undefined, to: undefined, amount: undefined,
-    request: undefined, keyFile: undefined, agent: undefined,
+    request: undefined, keyFile: undefined, agent: undefined, code: undefined,
   };
 }
 

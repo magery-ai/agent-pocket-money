@@ -15,6 +15,7 @@ import { resultObject } from './error.mjs';
  * @property {string} [feeAsset]
  * @property {string} [feeEstimate]
  * @property {string} [expiresAt]
+ * @property {string} [code]
  * @property {'new' | 'reused' | 'already-approved' | 're-broadcast'} [status]
  * @property {unknown} [error]
  */
@@ -60,6 +61,7 @@ export function renderSendJson(result) {
     feeAsset: result.feeAsset,
   };
   if (result.expiresAt !== undefined) object.expiresAt = result.expiresAt;
+  if (result.code !== undefined) object.code = result.code;
   return resultObject(object, result.error);
 }
 
@@ -82,8 +84,9 @@ function confirmBlock(result) {
     `expires: ${result.expiresAt} (15 minutes)`,
     'nothing was signed.',
     '',
-    'ask the human to run:',
-    `  agent-pocket-money approve ${result.requestId}`,
+    `code:    ${result.code}`,
+    'ask the human to reply with that code, then run:',
+    `  agent-pocket-money approve ${result.requestId} --code ${result.code}`,
     '',
   ].join('\n');
 }

@@ -30,8 +30,9 @@ import {
 export async function runApproval(command, parsed, context, stdout) {
   if (command === 'approve') {
     const id = singleId(parsed, 'approve');
-    const prompt = makePrompt({ stdin: context.stdin, stdout });
-    const result = await approveRequest({ home: context.home, id, prompt, now: context.now });
+    const code = parsed.flags.code;
+    const prompt = code === undefined ? makePrompt({ stdin: context.stdin, stdout }) : undefined;
+    const result = await approveRequest({ home: context.home, id, prompt, code, now: context.now });
     stdout(renderApproveDone(result));
     return 0;
   }

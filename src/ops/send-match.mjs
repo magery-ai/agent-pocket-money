@@ -21,6 +21,7 @@ import { TooManyRequests } from '../shared/errors.mjs';
  * @property {string} fee
  * @property {string} feeAsset
  * @property {string} [expiresAt]
+ * @property {string} [code]
  */
 
 /** Fixed resource bound, not a policy field (§11.2 step 3b). */
@@ -118,6 +119,7 @@ function withStatus(pending, status) {
     fee: pending.feeEstimate,
     feeAsset: pending.feeAsset,
     expiresAt: pending.expiresAt,
+    code: pending.code,
   };
 }
 

@@ -1,17 +1,17 @@
 import { closeSync, fchmodSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs';
 import { ApprovalUnusable, UsageError } from '../shared/errors.mjs';
-import { isUlid } from '../shared/id.mjs';
+import { isUlid, newCode } from '../shared/id.mjs';
 import { intentHash } from '../shared/json.mjs';
 import { pendingDir, pendingPath } from '../shared/paths.mjs';
 
 /** @typedef {'solana' | 'base'} Network @typedef {'SOL' | 'ETH' | 'USDC'} Asset @typedef {'auto' | 'confirm'} PolicyMode */
 /** @typedef {{ v: 1, id: string, createdAt: string, expiresAt: string, network: Network, asset: Asset,
  * to: string, amount: string, feeEstimate: string, feeAsset: Asset, policyMode: PolicyMode,
- * intentHash: string, approvedAt?: string }} PendingRequest */
+ * intentHash: string, code: string, approvedAt?: string }} PendingRequest */
 
 const TTL_MS = 15 * 60 * 1000;
 const FILE_MODE = 0o600; const DIR_MODE = 0o700;
-const HASH = /^[0-9a-f]{64}$/;
+const HASH = /^[0-9a-f]{64}$/; const CODE = /^[0-9A-HJKMNP-TV-Z]{6}$/;
 let tempSeq = 0;
 
 /** @param {string} home @param {{ id: string, now: Date, intent: { network: Network, asset: Asset, to: string, amount: string }, feeEstimate: string, feeAsset: Asset, policyMode: PolicyMode }} input @returns {PendingRequest} */
@@ -21,7 +21,7 @@ export function createPending(home, { id, now, intent, feeEstimate, feeAsset, po
   const row = {
     v: 1, id, createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + TTL_MS).toISOString(),
     network: intent.network, asset: intent.asset, to: intent.to, amount: intent.amount,
-    feeEstimate, feeAsset, policyMode, intentHash: intentHash(intent),
+    feeEstimate, feeAsset, policyMode, intentHash: intentHash(intent), code: newCode(),
   };
   write(home, row); return row;
 }
@@ -128,6 +128,7 @@ function assertPending(value, id) {
   if (!isText(value.to) || !isText(value.amount) || !isText(value.feeEstimate)) throw unusable(id, 'terms');
   if (value.policyMode !== 'auto' && value.policyMode !== 'confirm') throw unusable(id, 'mode');
   if (typeof value.intentHash !== 'string' || !HASH.test(value.intentHash)) throw unusable(id, 'hash');
+  if (typeof value.code !== 'string' || !CODE.test(value.code)) throw unusable(id, 'code');
   if (value.approvedAt !== undefined && !isTime(value.approvedAt)) throw unusable(id, 'approvedAt');
 }
 

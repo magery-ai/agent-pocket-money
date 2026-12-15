@@ -6,7 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.1.4] - 2026-12-15
+## [0.2.0] - 2026-12-15
+
+### Added
+
+- `send` prints a one-time code in `confirm` mode, and `approve <id> --code`
+  completes the request in chat with no TTY. The code is a consent ritual, not
+  a security boundary. The terminal amount prompt is unchanged.
 
 ### Changed
 

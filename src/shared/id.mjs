@@ -23,6 +23,19 @@ export function isUlid(value) {
 }
 
 /**
+ * A six-character Crockford base32 code for chat approval. Short enough to
+ * repeat by hand; it is a consent token, not a secret (design §11.2).
+ *
+ * @returns {string}
+ */
+export function newCode() {
+  const bytes = randomBytes(6);
+  let code = '';
+  for (const byte of bytes) code += CROCKFORD[byte & 31];
+  return code;
+}
+
+/**
  * Generate a ULID from an injected clock: 48-bit millisecond timestamp plus
  * 80 random bits, rendered as 26 Crockford base32 characters.
  *

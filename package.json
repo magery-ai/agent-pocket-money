@@ -1,6 +1,6 @@
 {
   "name": "@magery-ai/agent-pocket-money",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "description": "Pocket money for your AI agent: a local, policy-gated wallet for Solana Devnet and Base Sepolia, under limits a human sets.",
   "type": "module",
   "bin": {

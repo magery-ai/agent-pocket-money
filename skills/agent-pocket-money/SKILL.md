@@ -1,6 +1,10 @@
 ---
 name: agent-pocket-money
 description: Hold and spend a small crypto balance on Solana Devnet and Base Sepolia under a closed-by-default policy, in confirm mode with typed approvals or auto mode inside per-send and per-day limits.
+metadata:
+  openclaw:
+    emoji: "🪙"
+    homepage: "https://github.com/magery-ai/agent-pocket-money"
 ---
 
 # agent-pocket-money
@@ -135,7 +139,7 @@ threshold:
 
 | Mode | Behaviour |
 |---|---|
-| `confirm` (default) | `agent-pocket-money send` creates a single-use approval request and exits `11`. Nothing is signed. The human runs `agent-pocket-money approve <id>`, then you run `agent-pocket-money send --request <id>`. |
+| `confirm` (default) | `agent-pocket-money send` creates a single-use approval request and exits `11`. Nothing is signed. It prints a one-time code; the human repeats that code in chat and you run `agent-pocket-money approve <id> --code <CODE>`, then you run `agent-pocket-money send --request <id>`. A terminal user can still run `agent-pocket-money approve <id>` and type the amount. |
 | `auto` | `agent-pocket-money send` runs the guards, signs and broadcasts. No prompt, no TTY, no stdin. |
 
 Rules:
@@ -145,8 +149,11 @@ Rules:
 - A mode change is not a workaround for a denial. If the mode or a limit stops
   you, tell the human and stop.
 - `confirmAbove` is not supported. Do not invent a third mode.
-- In `confirm` mode, `agent-pocket-money approve <id>` is the only interactive
-  command. Never ask the human to type an amount into `agent-pocket-money send`.
+- In `confirm` mode, approval is a human act: the human either repeats the
+  one-time code in chat, which you pass to
+  `agent-pocket-money approve <id> --code <CODE>`, or types the amount in a
+  terminal. Never invent a code, and never ask the human to type an amount into
+  `agent-pocket-money send`.
 
 ## 6. Policy reference
 
@@ -182,7 +189,8 @@ The policy is one JSON file at `$AGENT_POCKET_MONEY_HOME/policy.json`
 ## 7. Commands
 
 Every command completes from argv. Only `agent-pocket-money approve` reads input,
-and only from a TTY.
+and only from a TTY in the no-flag form; `approve <id> --code <CODE>` completes
+from argv, with no TTY and no stdin.
 
 ### create
 
@@ -291,17 +299,27 @@ fee est: 0.000005 SOL (not counted against the limit)
 expires: 2026-12-11T12:15:00.000Z (15 minutes)
 nothing was signed.
 
-ask the human to run:
-  agent-pocket-money approve 01J8Z...
+code:    K7M2QX
+ask the human to reply with that code, then run:
+  agent-pocket-money approve 01J8Z... --code K7M2QX
 ```
 
-Exit `11`. Show the human the id and every term. Do not call send again with
-different flags to "make it work".
+Exit `11`. Show the human the id, every term and the code. Do not call send again
+with different flags to "make it work".
+
+Present the code as its own monospace span, on its own line, so the human can
+tap it to copy: `K7M2QX`. Do not wrap it in prose, do not add punctuation
+inside the span, do not change its case.
+
+A platform control that carries the exact value — an OpenClaw `presentation`
+button, a Slack block — is an acceptable alternative to the monospace span, but
+the skill never depends on one platform's API. The plain-text path stays
+authoritative, and `--json` carries `code` so a UI can build its own control.
 
 With `--json`, the same exit prints
-`{"mode":"confirm","requestId":"01J8Z...","hash":null,"outcome":null,"network":"solana","asset":"USDC","amount":"1.25","fee":"0.000005","expiresAt":"2026-12-11T12:15:00.000Z"}`.
+`{"mode":"confirm","requestId":"01J8Z...","hash":null,"outcome":null,"network":"solana","asset":"USDC","amount":"1.25","fee":"0.000005","expiresAt":"2026-12-11T12:15:00.000Z","code":"K7M2QX"}`.
 `hash` and `outcome` are null because nothing was signed; branch on
-`requestId`.
+`requestId`. A machine consumer gets the same `code` the human sees.
 
 An identical send does not create a second request. If the first is unapproved,
 it prints `existing request reused` and exits `11`. If it is already approved, it
@@ -344,8 +362,16 @@ approved 01J8Z...
 next: agent-pocket-money send --request 01J8Z...
 ```
 
-This command needs a terminal. Without a TTY it exits `2` and changes nothing.
-It never signs and never broadcasts.
+In chat, the human replies with the code from `send`, and you run:
+
+```sh
+agent-pocket-money approve 01J8Z... --code K7M2QX
+```
+
+The code is compared case-insensitively after trimming; a wrong code exits `2`
+and leaves the request pending. Without `--code` the command needs a terminal and
+asks for the amount; without a TTY it exits `2` and changes nothing. Both forms
+never sign and never broadcast.
 
 ### cancel
 
@@ -537,6 +563,11 @@ outside the tool. This is a documented limitation, not a bug to work around.
 The policy protects against mistakes and prompt injection. It does not protect
 against a malicious agent with shell access: that agent can read the key file or
 rewrite the policy. The small balance is the real control.
+
+The one-time code proves a human saw the terms; it is not a defence against an
+agent with shell access, which could read the pending file. The code is meant to
+be repeated verbatim, so a mistyped or mangled code is a false mismatch, not a
+security signal.
 
 There is no backup. No seed phrase means no recovery. Keys are local
 files; losing them loses the funds.
