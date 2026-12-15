@@ -19,8 +19,8 @@ and the policy file is the only gate.
 - Pocket money for an agent: a small local balance by design; the limits are the control.
 - One wallet, two networks: Solana and Base. This release targets the test
   deployments only — Solana Devnet and Base Sepolia.
-- Two modes: `confirm` needs a human approval for every payment; `auto` spends
-  inside the limits with no approval.
+- Two modes: `confirm` (the default) needs a human approval for every payment;
+  `auto` is opt-in and spends inside the limits with no per-payment approval.
 - Keys live in local files. There is no cloud, no custody, and no telemetry.
 
 ## 2. Preflight
@@ -29,14 +29,20 @@ Run this before anything else:
 
 ```sh
 node --version   # must be v22.18.0 or newer
-npx -y @magery-ai/agent-pocket-money@0.2.1 --version
+npx -y @magery-ai/agent-pocket-money@0.2.2 --version
 ```
 
 `npx` is the default way to run a command before a global install exists: it
-needs no approval and adds no global binary. Pin the version in the package name
-so every call runs the release you reviewed.
+adds no global binary. Pin the version in the package name so every call runs
+the release you reviewed.
 
-Whether you run `npx -y @magery-ai/agent-pocket-money@0.2.1` or a global
+Running third-party code — through `npx` or a global install — is the host's
+execution decision, not this skill's. If the host asks for approval, answer it
+honestly: this package executes code with the agent's filesystem and network
+privileges, so the approval is meaningful. Version pinning prevents drift between
+calls; it is not a trust decision about the publisher.
+
+Whether you run `npx -y @magery-ai/agent-pocket-money@0.2.2` or a global
 `agent-pocket-money`, global flags go before the command, not after it:
 `--help` (usage, exit `0`) and `--debug <command> ...` (stack traces to stderr
 only, never key material or raw bytes). After the command these flags are
@@ -49,9 +55,11 @@ above fetches it, because the brief is that the agent runs the product itself
 (§3). Use the global install in §3 for `install --agent` and for repeat use.
 Only an old or missing Node is a stop.
 
-## 3. Install and uninstall
+## 3. Install
 
-`npx -y @magery-ai/agent-pocket-money@0.2.1 <command>` runs any command without
+Removal is covered at the end of this document.
+
+`npx -y @magery-ai/agent-pocket-money@0.2.2 <command>` runs any command without
 a global install, including `create`. The global install is the steady path and
 the only one that can place the skill into an agent's skills root:
 
@@ -65,9 +73,11 @@ The trade-off: `npx` fetches and caches the package per invocation; a global
 install is steadier for repeat use, and `install --agent` always needs it
 because it must write into the skills root.
 
-`agent-pocket-money install` copies only `SKILL.md` and its `references/` into
-the agent's skills root. It prints every path it wrote, then prints the next
-command. It refuses an unknown agent name instead of guessing.
+`agent-pocket-money install` copies exactly three files into the agent's skills
+root: `SKILL.md`, `references/security.md` and `references/exit-codes.md`. All
+three are in this repository and are readable before installation. It prints
+every path it wrote, then prints the next command. It refuses an unknown agent
+name instead of guessing.
 
 Skill roots:
 
@@ -76,15 +86,6 @@ Skill roots:
 | `claude` | `~/.claude/skills` |
 | `openclaw` | `$OPENCLAW_STATE_DIR/skills`, or `~/.openclaw/skills` |
 | `codex` | `$CODEX_HOME/skills`, or `~/.codex/skills` |
-
-Remove only what the installer wrote:
-
-```sh
-agent-pocket-money uninstall --agent claude
-```
-
-The code stays in the npm package, so the copied skill folder needs no
-`node_modules`.
 
 ## 4. Onboarding
 
@@ -150,12 +151,14 @@ threshold:
 | Mode | Behaviour |
 |---|---|
 | `confirm` (default) | `agent-pocket-money send` creates a single-use approval request and exits `11`. Nothing is signed. It prints a one-time code; the human repeats that code in chat and you run `agent-pocket-money approve <id> --code <CODE>`, then you run `agent-pocket-money send --request <id>`. A terminal user can still run `agent-pocket-money approve <id>` and type the amount. |
-| `auto` | `agent-pocket-money send` runs the guards, signs and broadcasts. No prompt, no TTY, no stdin. |
+| `auto` (opt-in, never the default) | `agent-pocket-money send` runs the guards, signs and broadcasts. No prompt, no TTY, no stdin. This mode spends without per-payment confirmation; it exists for bounded, repeated payments where the limits are the control. A human turns it on by editing the policy. |
 
 Rules:
 
 - Never change the mode yourself. The mode is a human decision in the policy
   file.
+- `auto` is a human's deliberate choice for a bounded use, recorded by editing
+  the policy. Treat it as a decision already made, not as permission to widen it.
 - A mode change is not a workaround for a denial. If the mode or a limit stops
   you, tell the human and stop.
 - `confirmAbove` is not supported. Do not invent a third mode.
@@ -590,3 +593,14 @@ Say these limits plainly to the human. Do not oversell the guard.
   sensitive data, and the threat model in one page.
 - [references/exit-codes.md](references/exit-codes.md) — the exit-code table with
   the full advice for each code.
+
+## 13. Uninstall
+
+Remove only what the installer wrote:
+
+```sh
+agent-pocket-money uninstall --agent claude
+```
+
+The code stays in the npm package, so the copied skill folder needs no
+`node_modules`.
