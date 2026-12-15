@@ -5,7 +5,8 @@
 Security fixes land on the latest `0.1.x` release. Upgrade with
 `npm install -g @magery-ai/agent-pocket-money@latest`.
 
-v0.1 is testnet-only and holds pocket money. Do not put a large balance in it.
+This release is testnet-only and holds pocket money. Do not put a large
+balance in it.
 
 ## Reporting a vulnerability
 
@@ -37,7 +38,7 @@ vulnerability.
 
 Out of scope: defects in the pinned upstream SDKs (report those upstream); a
 same-user shell process that can read the key files or rewrite the policy file;
-and the documented v0.1 limitations — Windows is unsupported, there is no
+and the documented limitations — Windows is unsupported, there is no
 backup, and a stuck Base nonce is cleared manually.
 
 ## Threat model
@@ -55,7 +56,7 @@ unpublished document.
    not a boundary; the small balance is the real control.
 3. **Keys.** Key files are `0600` and live under `$AGENT_POCKET_MONEY_HOME`
    (`~/.agent-pocket-money` by default). There is no password, no backup, no
-   export and no recovery in v0.1. Losing the key files loses the funds.
+   export and no recovery. Losing the key files loses the funds.
 4. **The ledger.** `ledger.jsonl` holds signed, broadcastable transactions.
    Treat it as sensitive as a key file: `0600`, never committed, never shared,
    never printed raw.

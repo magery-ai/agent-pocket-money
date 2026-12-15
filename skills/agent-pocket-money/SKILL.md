@@ -12,11 +12,11 @@ and the policy file is the only gate.
 ## 1. What this is
 
 - Pocket money for an agent: a small local balance, not a treasury or a vault.
-- One wallet, two test networks: Solana Devnet and Base Sepolia.
+- One wallet, two networks: Solana and Base. This release targets the test
+  deployments only — Solana Devnet and Base Sepolia.
 - Two modes: `confirm` needs a human approval for every payment; `auto` spends
   inside the limits with no approval.
 - Keys live in local files. There is no cloud, no custody, and no telemetry.
-- v0.1 is testnet-only. Do not put real money in it.
 
 ## 2. Preflight
 
@@ -125,7 +125,7 @@ Then explain the state plainly:
 - After the human confirms the edit, run `agent-pocket-money policy` and show the
   result so both sides see the same limits.
 
-There is no backup command in v0.1. The key files are the only copy; losing them
+There is no backup command. The key files are the only copy; losing them
 loses the funds. Say this to the human.
 
 ## 5. Modes
@@ -144,7 +144,7 @@ Rules:
   file.
 - A mode change is not a workaround for a denial. If the mode or a limit stops
   you, tell the human and stop.
-- `confirmAbove` is not supported in v0.1. Do not invent a third mode.
+- `confirmAbove` is not supported. Do not invent a third mode.
 - In `confirm` mode, `agent-pocket-money approve <id>` is the only interactive
   command. Never ask the human to type an amount into `agent-pocket-money send`.
 
@@ -214,7 +214,7 @@ key file: /home/you/.agent-pocket-money/keys/solana.key
 - The key file must be mode `0600`; a file readable by group or others is refused with `2` and a `chmod 600` instruction.
 - A key file contains exactly 64 hex characters for either network, optionally with one `0x` prefix. The wallet writes the normalized 64 lowercase hex form; no other encoding is accepted.
 - `--key-file` is a path, never a key literal. There is no flag that accepts the key itself.
-- `import` refuses to overwrite an existing key and exits `2`. To replace a key, delete the file manually; v0.1 has no replace path.
+- `import` refuses to overwrite an existing key and exits `2`. To replace a key, delete the file manually; there is no replace path.
 - `import` takes the state lock and exits `10` if another process holds it.
 - There is no `--json` on `import`.
 - `import` also creates the closed policy and an empty ledger if they are
@@ -259,7 +259,7 @@ solana (devnet): 7xKX...
 - The wallet does not create its own Solana USDC token account (ATA). A USDC
   transfer lands only if the destination ATA exists; the Circle faucet and most
   senders create it for you, but a transfer from a wallet that does not will fail
-  with `8`. v0.1 never creates the wallet's own ATA, and this is a documented
+  with `8`. The tool never creates the wallet's own ATA, and this is a documented
   limitation, not a retry case.
 - Never move funds to "test" a policy: a denial is an answer, and a real transfer
   is not a probe.
@@ -530,7 +530,7 @@ failed:
    replacement payment.
 
 On Base, an open nonce does not expire; a stuck nonce is cleared manually
-outside the tool. This is a documented v0.1 limitation, not a bug to work around.
+outside the tool. This is a documented limitation, not a bug to work around.
 
 ## 11. Honest limits
 
@@ -538,7 +538,7 @@ The policy protects against mistakes and prompt injection. It does not protect
 against a malicious agent with shell access: that agent can read the key file or
 rewrite the policy. The small balance is the real control.
 
-There is no backup in v0.1. No seed phrase means no recovery. Keys are local
+There is no backup. No seed phrase means no recovery. Keys are local
 files; losing them loses the funds.
 
 Say these limits plainly to the human. Do not oversell the guard.

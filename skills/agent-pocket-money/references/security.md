@@ -20,13 +20,13 @@ honestly.
 ## Keys
 
 - Key files are `0600` and live under `$AGENT_POCKET_MONEY_HOME`
-  (`~/.agent-pocket-money` by default). There is no password in v0.1.
+  (`~/.agent-pocket-money` by default). There is no password.
 - Keys never appear in argv, environment variables, logs, or error messages. Do
   not add a `--private-key` flag and do not ask the human to paste a key into a
   command.
 - `import` takes a file path, never a key literal. `create` refuses if a key
   exists; `import` refuses to overwrite.
-- There is no backup, export or restore in v0.1. The key files are the only copy.
+- There is no backup, export or restore. The key files are the only copy.
   Losing them loses the funds. There is no seed phrase and no recovery.
 
 ## The ledger

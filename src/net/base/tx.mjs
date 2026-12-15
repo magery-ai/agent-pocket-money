@@ -6,7 +6,7 @@ import { chainFailure } from './failures.mjs';
 /** @typedef {import('../adapter.mjs').Asset} Asset */
 /** @typedef {import('./client.mjs').BaseClient} BaseClient */
 
-/** The two ERC-20 functions v0.1 needs. */
+/** The two ERC-20 functions this tool needs. */
 export const ERC20_ABI = parseAbi([
   'function balanceOf(address owner) view returns (uint256)',
   'function transfer(address to, uint256 amount) returns (bool)',

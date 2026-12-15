@@ -12,7 +12,7 @@ import { generateSeedHex, keyExists, writeKeyFile } from '../wallet/keys.mjs';
 /**
  * Generate both keys, write them `0600`, and lay down the closed policy and an
  * empty ledger, under the global state lock. Either existing key is a refusal:
- * v0.1 has no replace path (§13).
+ * There is no replace path (§13).
  *
  * @param {{ home: string, adapters: Adapters }} args
  * @returns {Promise<CreateResult>}

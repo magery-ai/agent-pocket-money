@@ -8,11 +8,11 @@ export const network = 'solana';
 export const SOL_DECIMALS = 9;
 export const USDC_DECIMALS = 6;
 
-/** Circle's USDC mint on Solana Devnet. Fixed for v0.1 (design §10.1). */
+/** Circle's USDC mint on Solana Devnet. Fixed (design §10.1). */
 export const USDC_MINT = '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU';
 
 /**
- * The two assets v0.1 supports on Solana Devnet.
+ * The two assets this adapter supports.
  *
  * @returns {Asset[]}
  */

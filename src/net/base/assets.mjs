@@ -11,11 +11,11 @@ export const CHAIN_ID = 84532;
 export const ETH_DECIMALS = 18;
 export const USDC_DECIMALS = 6;
 
-/** Circle's USDC contract on Base Sepolia. Fixed for v0.1 (design §10.2). */
+/** Circle's USDC contract on Base Sepolia. Fixed (design §10.2). */
 export const USDC_ADDRESS = '0x036cbd53842c5426634e7929541ec2318f3dcf7e';
 
 /**
- * The two assets v0.1 supports on Base Sepolia.
+ * The two assets this adapter supports.
  *
  * @returns {Asset[]}
  */

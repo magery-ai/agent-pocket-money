@@ -142,7 +142,7 @@ Use the global install for `agent-pocket-money install` and
 - Not a treasury. Keep the balance small.
 - Not a custodian. Keys live on disk at `~/.agent-pocket-money`.
 - Not a boundary against a shell. A shell-capable agent can read the key file or rewrite the policy. The policy stops mistakes and prompt injection, not an attacker with shell.
-- Windows is not supported in v0.1 by design: POSIX file modes and the single-writer lock have no honest equivalent on NTFS.
+- Windows is not supported by design: POSIX file modes and the single-writer lock have no honest equivalent on NTFS.
 
 ## Why not just use a wallet
 
@@ -166,11 +166,11 @@ Use the global install for `agent-pocket-money install` and
   the network sees it. Every retry re-broadcasts the identical bytes.
 - **No silent retry.** An unknown outcome is reported as unknown and resolved
   explicitly.
-- **No backup in v0.1.** The key files are the only copy. Losing them loses the
+- **No backup.** The key files are the only copy. Losing them loses the
   funds; `create` says so.
 
 `confirm` is the default when the policy is created. There is no `confirmAbove`
-threshold in v0.1.
+threshold.
 
 The honest limit: the policy protects against mistakes and prompt injection,
 not against a malicious agent with shell access. A shell-capable process can
@@ -237,11 +237,11 @@ you no longer want, or wait for expiry.
 |---|---|---|
 | Linux | x64, arm64 | supported |
 | macOS | arm64, x64 | supported |
-| Windows | any | not supported in v0.1 |
+| Windows | any | not supported |
 
 Node.js 22 and 24 are the supported versions.
 
-Windows is an explicit non-goal for v0.1: POSIX file modes (`0600`/`0444`) and
+Windows is an explicit non-goal: POSIX file modes (`0600`/`0444`) and
 the single-writer lock have no honest equivalent on NTFS. Claiming support
 without them would be a lie in a product whose selling point is honesty. Windows
 is planned for a later release, not promised.

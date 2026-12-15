@@ -28,7 +28,7 @@ Global flags (before the command):
   -V, --version                Print the package version and exit
   --debug                      Print stack traces to stderr only
 
-Networks: solana (Devnet), base (Sepolia). Testnets only in v0.1.
+Networks: solana (Devnet), base (Sepolia). Test networks only.
 `;
 
 /** @returns {string} */
