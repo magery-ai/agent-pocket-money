@@ -35,7 +35,7 @@
 | You approve each payment (`confirm`) | The agent quotes the terms and the real fee in chat, you say yes, it sends. The safe start. |
 | Nothing drains silently | Every send is signed only after the policy allows it, and the ledger records it before broadcast. |
 
-It holds pocket money, not savings. Every limit is closed until you open it.
+It holds a small balance by design; the limits are the control. Every limit is closed until you open it.
 
 ## How spending works
 
@@ -130,18 +130,19 @@ follows the agentskills.io spec, so an agent reads it natively.
 The state home is `~/.agent-pocket-money`, overridable with
 `AGENT_POCKET_MONEY_HOME`.
 
-For one-off read-only commands, `npx` works without a global install:
+For one-off commands, `npx` works without a global install and is the default
+before you install globally:
 
 ```sh
-npx @magery-ai/agent-pocket-money balance
+npx -y @magery-ai/agent-pocket-money@0.2.1 balance
 ```
 
-Use the global install for `agent-pocket-money install` and
-`agent-pocket-money create`, because the skill lives in the package.
+Use the global install for `agent-pocket-money install` (it must write into the
+agent's skills root) and for repeat use; `npx` re-resolves the package each
+time.
 
 ## Not for
 
-- Not a treasury. Keep the balance small.
 - Not a custodian. Keys live on disk at `~/.agent-pocket-money`.
 - Not a boundary against a shell. A shell-capable agent can read the key file or rewrite the policy. The policy stops mistakes and prompt injection, not an attacker with shell.
 - Windows is not supported by design: POSIX file modes and the single-writer lock have no honest equivalent on NTFS.
@@ -155,7 +156,6 @@ Use the global install for `agent-pocket-money install` and
 
 ## Safety
 
-- **Small balance.** Pocket money, not a treasury. Do not put a lot in.
 - **Closed by default.** Every limit is zero until a human edits the policy file.
 - **Read-only by design.** `policy.json` is `0444`: to change a limit, a human
   runs `chmod 0644`, edits, then `chmod 0444`. No command rewrites a limit for
@@ -262,3 +262,8 @@ for you.
 - Exact dependency pins, no ranges. Four runtime dependencies in total.
 - The ledger is append-only, and every signed transaction is durable before it
   is broadcast.
+
+## License
+
+The skill is MIT. The ClawHub card may show `MIT-0` because the platform
+hardcodes that label; the repository `LICENSE` is authoritative.

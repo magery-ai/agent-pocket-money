@@ -1,6 +1,7 @@
 ---
 name: agent-pocket-money
 description: Hold and spend a small crypto balance on Solana Devnet and Base Sepolia under a closed-by-default policy, in confirm mode with typed approvals or auto mode inside per-send and per-day limits.
+license: MIT
 metadata:
   openclaw:
     emoji: "🪙"
@@ -15,7 +16,7 @@ and the policy file is the only gate.
 
 ## 1. What this is
 
-- Pocket money for an agent: a small local balance, not a treasury or a vault.
+- Pocket money for an agent: a small local balance by design; the limits are the control.
 - One wallet, two networks: Solana and Base. This release targets the test
   deployments only — Solana Devnet and Base Sepolia.
 - Two modes: `confirm` needs a human approval for every payment; `auto` spends
@@ -28,32 +29,41 @@ Run this before anything else:
 
 ```sh
 node --version   # must be v22.18.0 or newer
-agent-pocket-money --version
+npx -y @magery-ai/agent-pocket-money@0.2.1 --version
 ```
 
-Global flags go before the command, not after it:
-`agent-pocket-money --help` (usage, exit `0`) and
-`agent-pocket-money --debug <command> ...` (stack traces to stderr only, never
-key material or raw bytes). After the command these flags are rejected with exit
-`2`. If a command exits `1`, the tool has a bug: show the human the message and
-rerun the same command with `--debug` before it.
+`npx` is the default way to run a command before a global install exists: it
+needs no approval and adds no global binary. Pin the version in the package name
+so every call runs the release you reviewed.
+
+Whether you run `npx -y @magery-ai/agent-pocket-money@0.2.1` or a global
+`agent-pocket-money`, global flags go before the command, not after it:
+`--help` (usage, exit `0`) and `--debug <command> ...` (stack traces to stderr
+only, never key material or raw bytes). After the command these flags are
+rejected with exit `2`. If a command exits `1`, the tool has a bug: show the
+human the message and rerun the same command with `--debug` before it.
 
 If Node is older than 22.18, stop and tell the human; that is a human-sized
-problem. If `agent-pocket-money` is missing but Node is new enough, run the
-install yourself — `npm install -g @magery-ai/agent-pocket-money` — then
-re-check `agent-pocket-money --version`, because the brief is that
-the agent installs the product itself (§3). Only an old or missing Node is a
-stop; a missing binary is something you fix.
+problem. If the package is not installed but Node is new enough, the `npx` call
+above fetches it, because the brief is that the agent runs the product itself
+(§3). Use the global install in §3 for `install --agent` and for repeat use.
+Only an old or missing Node is a stop.
 
 ## 3. Install and uninstall
 
-The install path is three commands:
+`npx -y @magery-ai/agent-pocket-money@0.2.1 <command>` runs any command without
+a global install, including `create`. The global install is the steady path and
+the only one that can place the skill into an agent's skills root:
 
 ```sh
 npm install -g @magery-ai/agent-pocket-money
 agent-pocket-money install --agent claude        # or openclaw / codex
 agent-pocket-money create
 ```
+
+The trade-off: `npx` fetches and caches the package per invocation; a global
+install is steadier for repeat use, and `install --agent` always needs it
+because it must write into the skills root.
 
 `agent-pocket-money install` copies only `SKILL.md` and its `references/` into
 the agent's skills root. It prints every path it wrote, then prints the next

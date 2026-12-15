@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-15
+
+### Changed
+
+- The skill's first-run path is `npx -y @magery-ai/agent-pocket-money@0.2.1`
+  before a global install; the global install remains the path for
+  `install --agent` and repeat use.
+- The "pocket money, not a treasury" disclaimer appears once per file, as scope
+  rather than prohibition.
+- The skill frontmatter declares `license: MIT`, and the README explains why the
+  ClawHub card may show `MIT-0`: the platform hardcodes that label, and the
+  repository `LICENSE` is authoritative.
+
 ## [0.2.0] - 2026-12-15
 
 ### Added

@@ -2,11 +2,11 @@
 
 ## Supported versions
 
-Security fixes land on the latest `0.1.x` release. Upgrade with
+Security fixes land on the latest release. Upgrade with
 `npm install -g @magery-ai/agent-pocket-money@latest`.
 
-This release is testnet-only and holds pocket money. Do not put a large
-balance in it.
+This release is testnet-only and holds a small balance by design; the limits
+are the control.
 
 ## Reporting a vulnerability
 
