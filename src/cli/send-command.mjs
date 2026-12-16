@@ -10,9 +10,10 @@ import {
 
 /** @typedef {import('./args.mjs').Parsed} Parsed */
 /** @typedef {import('../net/adapter.mjs').ChainAdapter} ChainAdapter */
+/** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
 /** @typedef {import('node:stream').Readable & { isTTY?: boolean }} Stdin */
 /** @typedef {(text: string) => void} Sink */
-/** @typedef {{ home: string, adapters: { solana: ChainAdapter, base: ChainAdapter }, now: Date, stdin: Stdin }} Context */
+/** @typedef {{ home: string, adapters: { solana: ChainAdapter, base: ChainAdapter }, cluster: Cluster, now: Date, stdin: Stdin }} Context */
 
 /**
  * The `send` command, kept out of `dispatch` so its switch stays thin (§8.1).
@@ -31,6 +32,7 @@ export async function runSend(parsed, context, stdout) {
       home: context.home,
       adapters: context.adapters,
       now: context.now,
+      cluster: context.cluster,
       network: args.network,
       asset: args.asset,
       to: args.to,
@@ -46,6 +48,7 @@ export async function runSend(parsed, context, stdout) {
       home: context.home,
       adapters: context.adapters,
       now: context.now,
+      cluster: context.cluster,
       request: args.id,
       network: args.network,
     }
@@ -53,6 +56,7 @@ export async function runSend(parsed, context, stdout) {
       home: context.home,
       adapters: context.adapters,
       now: context.now,
+      cluster: context.cluster,
       network: args.network,
       asset: args.asset,
       to: args.to,

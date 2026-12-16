@@ -1,57 +1,10 @@
 import { UsageError } from '../shared/errors.mjs';
+import { assertFlagCluster } from './cluster-choice.mjs';
+import { BOOLEAN_FLAGS, COMMAND_FLAGS, GLOBAL_FLAGS, VALUE_FLAGS } from './flags.mjs';
 
-/** @typedef {'create' | 'import' | 'balance' | 'receive' | 'send' | 'approve' | 'cancel' | 'pending' | 'policy' | 'history' | 'status' | 'install' | 'uninstall'} Command */
-/** @typedef {'network' | 'asset' | 'to' | 'amount' | 'request' | 'keyFile' | 'agent' | 'code'} ValueKey */
-/**
- * @typedef {object} Flags
- * @property {boolean} help
- * @property {boolean} version
- * @property {boolean} debug
- * @property {boolean} json
- * @property {boolean} unresolved
- * @property {boolean} dryRun
- * @property {string | undefined} network
- * @property {string | undefined} asset
- * @property {string | undefined} to
- * @property {string | undefined} amount
- * @property {string | undefined} request
- * @property {string | undefined} keyFile
- * @property {string | undefined} agent
- * @property {string | undefined} code
- */
+/** @typedef {import('./flags.mjs').Command} Command */
+/** @typedef {import('./flags.mjs').Flags} Flags */
 /** @typedef {{ command: Command | null, positionals: string[], flags: Flags }} Parsed */
-/** Global flags are recognized only before the command token (ruling R4). */
-/** @type {Record<string, 'help' | 'version' | 'debug'>} */
-const GLOBAL_FLAGS = {
-  '--help': 'help', '-h': 'help', '--version': 'version', '-V': 'version', '--debug': 'debug',
-};
-
-/** @type {Record<string, ValueKey>} */
-const VALUE_FLAGS = {
-  '--network': 'network', '--asset': 'asset', '--to': 'to', '--amount': 'amount',
-  '--request': 'request', '--key-file': 'keyFile', '--agent': 'agent', '--code': 'code',
-};
-
-/** @type {Record<string, 'json' | 'unresolved' | 'dryRun'>} */
-const BOOLEAN_FLAGS = { '--json': 'json', '--unresolved': 'unresolved', '--dry-run': 'dryRun' };
-
-/** The per-command allow-list also gates `--json` to the seven §8.1 commands. */
-/** @type {Record<Command, string[]>} */
-const COMMAND_FLAGS = {
-  create: [],
-  import: ['--network', '--key-file'],
-  balance: ['--network', '--json'],
-  receive: ['--network'],
-  send: ['--network', '--asset', '--to', '--amount', '--request', '--dry-run', '--json'],
-  approve: ['--code'],
-  cancel: ['--json'],
-  pending: ['--json'],
-  policy: ['--json'],
-  history: ['--network', '--asset', '--unresolved', '--json'],
-  status: ['--network', '--json'],
-  install: ['--agent'],
-  uninstall: ['--agent'],
-};
 
 export {
   assertNetwork,
@@ -65,8 +18,8 @@ export {
 function emptyFlags() {
   return {
     help: false, version: false, debug: false, json: false, unresolved: false, dryRun: false,
-    network: undefined, asset: undefined, to: undefined, amount: undefined,
-    request: undefined, keyFile: undefined, agent: undefined, code: undefined,
+    allClusters: false, network: undefined, asset: undefined, to: undefined, amount: undefined,
+    request: undefined, keyFile: undefined, agent: undefined, code: undefined, cluster: undefined,
   };
 }
 
@@ -132,7 +85,15 @@ export function parseArgs(argv) {
     if (value === undefined || value.startsWith('--')) {
       fail(new UsageError('usage', `usage: flag ${token} needs a value`, { flag: token }));
     }
-    flags[key] = value;
+    if (key === 'cluster') {
+      try {
+        flags.cluster = assertFlagCluster(value);
+      } catch (error) {
+        fail(/** @type {UsageError} */ (error));
+      }
+    } else {
+      flags[key] = value;
+    }
     index += 1;
   }
 

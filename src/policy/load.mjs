@@ -2,10 +2,12 @@ import { readFileSync } from 'node:fs';
 import { parseAmount } from '../shared/amount.mjs';
 import { UsageError } from '../shared/errors.mjs';
 import { policyPath } from '../shared/paths.mjs';
+import { readClusterField } from './cluster-field.mjs';
 
+/** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
 /** @typedef {{ maxPerSend: bigint, maxPerDay: bigint }} AssetLimits */
 /** @typedef {'confirm' | 'auto'} PolicyMode */
-/** @typedef {{ mode: PolicyMode, solana: { SOL: AssetLimits, USDC: AssetLimits }, base: { ETH: AssetLimits, USDC: AssetLimits } }} Policy */
+/** @typedef {{ cluster: Cluster, legacyLayout: boolean, mode: PolicyMode, solana: { SOL: AssetLimits, USDC: AssetLimits }, base: { ETH: AssetLimits, USDC: AssetLimits } }} Policy */
 
 /** Base-unit decimals per asset; USDC has the same scale on both networks. */
 /** @type {Record<string, number>} */
@@ -24,6 +26,7 @@ export function loadPolicy(home) {
   const data = readDocument(path);
   const mode = readMode(data, path);
   return {
+    ...readClusterField(data, path),
     mode,
     solana: {
       SOL: readAsset(data, path, 'solana', 'SOL'),

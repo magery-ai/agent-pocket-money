@@ -1,8 +1,7 @@
 import { showBalance } from '../ops/balance.mjs';
 import { listHistory } from '../ops/history.mjs';
 import { showPolicy } from '../ops/policy.mjs';
-import { recordedNetwork, showStatus } from '../ops/status.mjs';
-import { UsageError } from '../shared/errors.mjs';
+import { recordedCluster, showStatus } from '../ops/status.mjs';
 import { assertNetwork, validateStatusArgs } from './args.mjs';
 import {
   renderBalanceHuman,
@@ -19,7 +18,8 @@ import {
 /** @typedef {import('../net/adapter.mjs').ChainAdapter} ChainAdapter */
 /** @typedef {{ solana: ChainAdapter, base: ChainAdapter }} Adapters */
 /** @typedef {(text: string) => void} Sink */
-/** @typedef {{ home: string, adapters: Adapters, now: Date }} Context */
+/** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
+/** @typedef {{ home: string, adapters: Adapters, adaptersFor: (cluster: Cluster) => Adapters, cluster: Cluster, now: Date }} Context */
 
 /**
  * The four read-only commands, kept out of `dispatch` so its switch stays thin
@@ -79,6 +79,8 @@ function showHistory(parsed, context, stdout) {
   const network = flags.network === undefined ? undefined : assertNetwork(flags.network);
   const view = listHistory({
     home: context.home,
+    cluster: context.cluster,
+    allClusters: Boolean(flags.allClusters),
     network,
     asset: flags.asset,
     unresolved: flags.unresolved,
@@ -97,20 +99,15 @@ function showHistory(parsed, context, stdout) {
 async function showStatusCommand(parsed, context, stdout) {
   const { flags } = parsed;
   const hash = parsed.positionals.length === 1 ? parsed.positionals[0] : '';
-  const recorded = hash === '' ? null : recordedNetwork(context.home, hash);
-  const { hash: selected, network } = validateStatusArgs(parsed, recorded);
-  if (flags.network !== undefined && recorded !== null && recorded !== network) {
-    throw new UsageError(
-      'usage',
-      `usage: status ${selected} is recorded on ${recorded}, not ${network}`,
-      { hash: selected, recordedNetwork: recorded, network },
-    );
-  }
+  const recorded = hash === '' ? null : recordedCluster(context.home, hash);
+  const validation = validateStatusArgs(parsed, recorded);
+  const cluster = validation.cluster ?? context.cluster;
   const view = await showStatus({
     home: context.home,
-    hash: selected,
-    network,
-    adapters: context.adapters,
+    hash: validation.hash,
+    network: validation.network,
+    cluster,
+    adapters: context.adaptersFor(cluster),
   });
   stdout(flags.json ? `${JSON.stringify(renderStatusJson(view))}\n` : renderStatusHuman(view));
   if (view.outcome === 'failed') return 9;

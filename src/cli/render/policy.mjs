@@ -4,6 +4,9 @@ import { isZero, padAmount, policyCell } from './format.mjs';
 /**
  * @typedef {object} PolicyView
  * @property {string} path
+ * @property {import('../../net/cluster.mjs').Cluster} cluster
+ * @property {boolean} legacyLayout
+ * @property {string[]} legacyKeys
  * @property {string} mode
  * @property {Record<string, Record<string, AssetLimitStrings>>} limits
  * @property {Record<string, Record<string, string>>} remainingToday
@@ -13,16 +16,20 @@ import { isZero, padAmount, policyCell } from './format.mjs';
 const NETWORKS = [['solana', ['SOL', 'USDC']], ['base', ['ETH', 'USDC']]];
 
 /**
- * The §8.1 policy block: path, mode, every limit, today's remaining budget, the
- * exact keys a human would edit, and the human-only chmod/edit/chmod ritual.
- * A closed asset prints `left 0.00 (closed)` (§6.1).
+ * The §8.1 policy block: path, cluster, mode, every limit, today's remaining
+ * budget, the exact keys a human would edit, and the human-only
+ * chmod/edit/chmod ritual. A legacy file reads as testnet and says so on one
+ * line. A closed asset prints `left 0.00 (closed)` (§6.1).
  *
  * @param {PolicyView} view
  * @returns {string}
  */
 export function renderPolicyHuman(view) {
   /** @type {string[]} */
-  const lines = [`policy: ${view.path}`, `mode:   ${view.mode}`, ''];
+  const lines = [`policy: ${view.path}`, `cluster: ${view.cluster}`, `mode:   ${view.mode}`];
+  if (view.legacyLayout) lines.push('policy: legacy layout, read as testnet');
+  for (const path of view.legacyKeys) lines.push(`key: legacy path ${path} (${view.cluster})`);
+  lines.push('');
   for (const [network, assets] of NETWORKS) {
     lines.push(network);
     for (const symbol of assets) lines.push(assetLine(view, network, symbol));
@@ -48,12 +55,13 @@ export function renderPolicyHuman(view) {
  * presentation-only `closed` field is added.
  *
  * @param {PolicyView} view
- * @returns {{ mode: string, path: string, limits: Record<string, Record<string, AssetLimitStrings>>, remainingToday: Record<string, Record<string, string>> }}
+ * @returns {{ mode: string, path: string, cluster: string, limits: Record<string, Record<string, AssetLimitStrings>>, remainingToday: Record<string, Record<string, string>> }}
  */
 export function renderPolicyJson(view) {
   return {
     mode: view.mode,
     path: view.path,
+    cluster: view.cluster,
     limits: view.limits,
     remainingToday: view.remainingToday,
   };

@@ -5,7 +5,7 @@ const USAGE = 'usage: agent-pocket-money <command> [options]';
 export const HELP = `${USAGE}
 
 Commands:
-  create                       Create both keys, a closed policy, and a ledger
+  create [--cluster]           Create both keys, a closed policy, and a ledger
   import --network <net> --key-file <path>
                                Import one network's key from a 0600 file
   balance [--network] [--json] Show balances and today's remaining limits
@@ -16,19 +16,24 @@ Commands:
   cancel <id> [--json]         Cancel a pending request; signs nothing
   pending [--json]             List open approval requests
   policy [--json]              Show the policy and remaining budget
-  history [--network] [--asset] [--unresolved] [--json]
+  history [--network] [--asset] [--unresolved] [--all-clusters] [--json]
                                Show ledger rows, oldest first
   status <hash> [--network] [--json]
                                Ask the chain about one transaction
   install --agent <agent>      Copy the skill into an agent's skills root
   uninstall --agent <agent>    Remove only the files install wrote
 
+Command flags:
+  --cluster <testnet|mainnet>  Pick the cluster; testnet is always allowed,
+                               mainnet only when the policy already says mainnet
+  --all-clusters               history --all-clusters shows rows from both clusters
+
 Global flags (before the command):
   -h, --help                   Print this help and exit
   -V, --version                Print the package version and exit
   --debug                      Print stack traces to stderr only
 
-Networks: solana (Devnet), base (Sepolia). Test networks only.
+Networks: solana (Devnet), base (Sepolia); testnet is the default; mainnet exists and is opt-in per wallet in the policy file.
 `;
 
 /** @returns {string} */

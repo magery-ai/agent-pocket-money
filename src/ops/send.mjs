@@ -5,6 +5,7 @@ import { executeSend } from './send-execute.mjs';
 import { requestSend } from './send-request.mjs';
 
 /** @typedef {import('../net/adapter.mjs').ChainAdapter} ChainAdapter */
+/** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
 /** @typedef {{ solana: ChainAdapter, base: ChainAdapter }} Adapters */
 /** @typedef {import('./send-match.mjs').ApprovalResult} ApprovalResult */
 /** @typedef {import('./send-sign.mjs').SendResult} SendResult */
@@ -19,8 +20,9 @@ import { requestSend } from './send-request.mjs';
  * carried result.
  *
  * @param {{ home: string, adapters: Adapters, now?: Date, request?: string,
- *   network?: string, asset?: string, to?: string, amount?: string }} args
- * @returns {Promise<SendResult | never>}
+ *   network?: string, asset?: string, to?: string, amount?: string,
+ *   cluster: Cluster }} args
+ * @returns {Promise<(SendResult & { cluster: Cluster }) | never>}
  */
 export async function send(args) {
   if (args.request !== undefined) {
@@ -30,9 +32,10 @@ export async function send(args) {
       network: args.network,
       adapters: args.adapters,
       now: args.now,
+      cluster: args.cluster,
     });
   }
-  const { home, network, asset, to, amount, adapters, now } = args;
+  const { home, network, asset, to, amount, adapters, now, cluster } = args;
   if (network === undefined || asset === undefined || to === undefined || amount === undefined) {
     throw new UsageError(
       'usage',
@@ -41,10 +44,10 @@ export async function send(args) {
   }
   const policy = loadPolicy(home);
   if (policy.mode === 'auto') {
-    return autoSend({ home, network, asset, to, amount, adapters, now });
+    return autoSend({ home, network, asset, to, amount, adapters, now, cluster });
   }
   /** @type {ApprovalResult} */
-  const result = await requestSend({ home, network, asset, to, amount, adapters, now });
+  const result = await requestSend({ home, network, asset, to, amount, adapters, now, cluster });
   if (result.status === 're-broadcast') {
     throw new UnknownOutcome(
       'unknown-outcome',

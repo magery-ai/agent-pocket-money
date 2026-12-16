@@ -14,7 +14,8 @@ import {
 /** @typedef {import('./args.mjs').Parsed} Parsed */
 /** @typedef {import('node:stream').Readable & { isTTY?: boolean }} Stdin */
 /** @typedef {(text: string) => void} Sink */
-/** @typedef {{ home: string, now: Date, stdin: Stdin }} Context */
+/** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
+/** @typedef {{ home: string, now: Date, cluster: Cluster, stdin: Stdin }} Context */
 
 /**
  * The three approval commands, kept out of `dispatch` so its switch stays thin
@@ -32,7 +33,9 @@ export async function runApproval(command, parsed, context, stdout) {
     const id = singleId(parsed, 'approve');
     const code = parsed.flags.code;
     const prompt = code === undefined ? makePrompt({ stdin: context.stdin, stdout }) : undefined;
-    const result = await approveRequest({ home: context.home, id, prompt, code, now: context.now });
+    const result = await approveRequest({
+      home: context.home, id, prompt, code, now: context.now, cluster: context.cluster,
+    });
     stdout(renderApproveDone(result));
     return 0;
   }

@@ -6,7 +6,8 @@ import { TooManyRequests } from '../shared/errors.mjs';
 /** @typedef {import('../ledger/schema.mjs').Row} Row */
 /** @typedef {import('../ledger/schema.mjs').SignedRow} SignedRow */
 /** @typedef {import('../ledger/pending.mjs').PendingRequest} PendingRequest */
-/** @typedef {{ network: string, asset: string, to: string, units: bigint, decimals: number }} Target */
+/** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
+/** @typedef {{ cluster: Cluster, network: string, asset: string, to: string, units: bigint, decimals: number }} Target */
 /**
  * @typedef {object} ApprovalResult
  * @property {'confirm'} mode
@@ -14,6 +15,7 @@ import { TooManyRequests } from '../shared/errors.mjs';
  * @property {string | null} requestId
  * @property {string | null} hash
  * @property {string | null} outcome
+ * @property {Cluster} cluster
  * @property {string} network
  * @property {string} asset
  * @property {string} to
@@ -38,7 +40,7 @@ export const REQUEST_CAP = 10;
  * @returns {SignedRow | null}
  */
 export function findOpenMatch(rows, target, now) {
-  const { openRows } = fold(rows, now);
+  const { openRows } = fold(rows, now, target.cluster);
   return openRows.find((row) => sameIntent(row, target)) ?? null;
 }
 
@@ -48,6 +50,7 @@ export function findOpenMatch(rows, target, now) {
  * @returns {boolean}
  */
 function sameIntent(row, target) {
+  if (row.cluster !== target.cluster) return false;
   if (row.network !== target.network || row.asset !== target.asset || row.to !== target.to) {
     return false;
   }
@@ -72,6 +75,7 @@ export function reBroadcastResult(row) {
     requestId: null,
     hash: row.hash,
     outcome: 'unknown',
+    cluster: row.cluster,
     network: row.network,
     asset: row.asset,
     to: row.to,
@@ -112,6 +116,7 @@ function withStatus(pending, status) {
     requestId: pending.id,
     hash: null,
     outcome: null,
+    cluster: pending.cluster,
     network: pending.network,
     asset: pending.asset,
     to: pending.to,

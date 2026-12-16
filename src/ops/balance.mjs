@@ -4,10 +4,11 @@ import { loadPolicy } from '../policy/load.mjs';
 import { formatAmount, parseAmount } from '../shared/amount.mjs';
 import { resetCountdown } from '../shared/clock.mjs';
 import { InternalError, UsageError } from '../shared/errors.mjs';
-import { baseKeyPath, solanaKeyPath } from '../shared/paths.mjs';
+import { clusterKeyPath, keyPath } from '../shared/paths.mjs';
 import { keyExists, readKeyFile } from '../wallet/keys.mjs';
 
 /** @typedef {import('../net/adapter.mjs').ChainAdapter} ChainAdapter */
+/** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
 /** @typedef {{ solana: ChainAdapter, base: ChainAdapter }} Adapters */
 /** @typedef {'solana' | 'base'} Network */
 /** @typedef {import('../policy/load.mjs').AssetLimits} AssetLimits */
@@ -15,7 +16,7 @@ import { keyExists, readKeyFile } from '../wallet/keys.mjs';
 /** @typedef {import('../ledger/fold.mjs').ByAsset} ByAsset */
 /** @typedef {{ symbol: string, balance: string, remainingToday: string, resetsIn: string | null, closed: boolean }} AssetView */
 /** @typedef {{ network: Network, assets: AssetView[] }} NetworkView */
-/** @typedef {{ networks: NetworkView[], openNotes: string[] }} BalanceView */
+/** @typedef {{ cluster: Cluster, networks: NetworkView[], openNotes: string[] }} BalanceView */
 
 const NETWORKS = /** @type {Network[]} */ (['solana', 'base']);
 const CLOSED_REMAINING = '0.00';
@@ -27,31 +28,37 @@ const CLOSED_REMAINING = '0.00';
  * no resolution, no signing or broadcasting. Ruling R11: a closed limit is
  * exactly `'0.00'`, `closed: true`, and `resetsIn: null`.
  *
- * @param {{ home: string, adapters: Adapters, now?: Date }} args
+ * @param {{ home: string, adapters: Adapters, now?: Date, cluster: Cluster }} args
  * @returns {Promise<BalanceView>}
  */
-export async function showBalance({ home, adapters, now = new Date() }) {
+export async function showBalance({ home, adapters, now = new Date(), cluster }) {
   const policy = loadPolicy(home);
-  const { byAsset, openRows } = fold(readRows(home), now);
+  const { byAsset, openRows } = fold(readRows(home), now, cluster);
 
   /** @type {NetworkView[]} */
   const networks = [];
   for (const network of NETWORKS) {
-    const keyPath = network === 'solana' ? solanaKeyPath(home) : baseKeyPath(home);
-    if (!keyExists(keyPath)) continue;
-    const address = adapters[network].addressOf(readKeyFile(keyPath));
+    const path = keyPath(home, cluster, network);
+    if (!keyExists(path)) continue;
+    const address = adapters[network].addressOf(readKeyFile(path));
     networks.push({ network, assets: await assetViews(network, address, policy, byAsset, adapters, now) });
   }
 
   if (networks.length === 0) {
     throw new UsageError(
       'usage',
-      `usage: no key files found in ${home}; run: create or import`,
-      { home },
+      'usage: no key files for '
+        + `${cluster} in ${home}; expected ${clusterKeyPath(home, cluster, 'solana')}`
+        + ` or ${clusterKeyPath(home, cluster, 'base')}; run: create or import`,
+      { home, cluster },
     );
   }
 
-  return { networks, openNotes: openRows.map((row) => noteFor(row, adapters)) };
+  return {
+    cluster,
+    networks,
+    openNotes: openRows.filter((row) => row.cluster === cluster).map((row) => noteFor(row, adapters)),
+  };
 }
 
 /**

@@ -1,37 +1,78 @@
+import { existsSync } from 'node:fs';
 import { withLock } from '../ledger/lock.mjs';
+import { loadPolicy } from '../policy/load.mjs';
 import { UsageError } from '../shared/errors.mjs';
-import { baseKeyPath, solanaKeyPath } from '../shared/paths.mjs';
+import { clusterKeyPath, legacyKeyPath, policyPath } from '../shared/paths.mjs';
 import { ensureHome, ensureInitialState } from '../wallet/init.mjs';
 import { keyExists, readKeyFile, writeKeyFile } from '../wallet/keys.mjs';
 
 /** @typedef {import('../net/adapter.mjs').ChainAdapter} ChainAdapter */
+/** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
 /** @typedef {{ solana: ChainAdapter, base: ChainAdapter }} Adapters */
 /** @typedef {'solana' | 'base'} Network */
-/** @typedef {{ network: Network, address: string, keyPath: string }} ImportResult */
+/** @typedef {{ cluster: Cluster, network: Network, address: string, keyPath: string }} ImportResult */
 
 const KEY_PATTERN = /^[0-9a-f]{64}$/;
 
 /**
  * Import one existing key file, normalizing it to 64 lowercase hex characters.
  * It refuses only when that network's key exists, never touches the other
- * network's key, and creates policy/ledger only when absent (§13, R10).
+ * network's key, and creates policy/ledger only when absent (§13, R10). A
+ * testnet import also refuses a 0.2.x legacy key; a mainnet import refuses
+ * before any write unless the policy already names mainnet.
  *
- * @param {{ home: string, network: string, keyFile: string, adapters: Adapters }} args
+ * @param {{ home: string, network: string, keyFile: string, adapters: Adapters,
+ *   cluster: Cluster }} args
  * @returns {Promise<ImportResult>}
  */
-export async function importKey({ home, network, keyFile, adapters }) {
+export async function importKey({ home, network, keyFile, adapters, cluster }) {
   if (!isNetwork(network)) throw unknownNetwork(network);
+  if (cluster === 'mainnet') assertMainnetPolicy(home);
   ensureHome(home);
   return withLock(home, () => {
-    const keyPath = network === 'solana' ? solanaKeyPath(home) : baseKeyPath(home);
-    if (keyExists(keyPath)) throw refuses(keyPath);
+    if (cluster === 'mainnet') assertMainnetPolicy(home);
+    const path = clusterKeyPath(home, cluster, network);
+    if (keyExists(path)) throw refuses(path);
+    if (cluster === 'testnet') refuseLegacy(home, network);
 
     const hex = normalizeKey(readImportKey(keyFile), keyFile);
     const address = adapters[network].addressOf(hex);
-    writeKeyFile(keyPath, hex);
-    ensureInitialState(home);
-    return { network, address, keyPath };
+    writeKeyFile(path, hex);
+    ensureInitialState(home, cluster);
+    return { cluster, network, address, keyPath: path };
   });
+}
+
+/**
+ * Mainnet import requires an existing mainnet policy: no policy file means no
+ * write, and a testnet or legacy policy never authorizes mainnet.
+ *
+ * @param {string} home
+ * @returns {void}
+ */
+function assertMainnetPolicy(home) {
+  const path = policyPath(home);
+  if (!existsSync(path) || loadPolicy(home).cluster !== 'mainnet') throw needsPolicy(home);
+}
+
+/**
+ * @param {string} home
+ * @param {Network} network
+ * @returns {void}
+ */
+function refuseLegacy(home, network) {
+  const path = legacyKeyPath(home, network);
+  if (keyExists(path)) throw refuses(path);
+}
+
+/** @param {string} home @returns {UsageError} */
+function needsPolicy(home) {
+  const path = policyPath(home);
+  return new UsageError(
+    'usage',
+    `usage: import --cluster mainnet needs a mainnet policy; the cluster is set in ${path}`,
+    { path },
+  );
 }
 
 /**

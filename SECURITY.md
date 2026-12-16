@@ -5,8 +5,9 @@
 Security fixes land on the latest release. Upgrade with
 `npm install -g @magery-ai/agent-pocket-money@latest`.
 
-This release is testnet-only and holds a small balance by design; the limits
-are the control.
+Testnet is the default; mainnet exists and is opt-in per wallet, and the choice
+is recorded in the policy file. The wallet holds a small balance by design; the
+limits are the control.
 
 ## Reporting a vulnerability
 
@@ -70,6 +71,13 @@ unpublished document.
    reported as unknown (exit `5`), never as failure. The wallet re-broadcasts
    the identical bytes of the open row; it never rebuilds a transaction while a
    signed row is open.
+
+Keys are separate per cluster under `keys/<cluster>/<network>.key`, and a
+testnet key is never used for mainnet. One shared limit block applies to
+whichever cluster is active, with the daily total counted per cluster. A policy
+without `cluster` is always read as testnet. An agent cannot promote itself to
+mainnet: mainnet requires a human-written policy file or the typed
+`create --cluster mainnet` confirmation at a terminal.
 
 ## Safe harbor
 

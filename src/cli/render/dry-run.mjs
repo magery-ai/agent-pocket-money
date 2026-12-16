@@ -1,18 +1,19 @@
-import { networkLabel } from './format.mjs';
+import { clusterLabel } from './format.mjs';
 
 /** @typedef {import('../../ops/send-dry-run.mjs').DryRunQuote} DryRunQuote */
 
 /**
- * The dry-run quote block: the same terms labels a confirm send prints, with
- * the fee estimate and an explicit verdict. Nothing is signed, so there is no
- * request id, hash or expiry.
+ * The dry-run quote block: the active cluster, then the same terms labels a
+ * confirm send prints, with the fee estimate and an explicit verdict. Nothing
+ * is signed, so there is no request id, hash or expiry.
  *
  * @param {DryRunQuote} quote
  * @returns {string}
  */
 export function renderDryRunHuman(quote) {
   return [
-    `network: ${quote.network} (${networkLabel(quote.network)})`,
+    `cluster: ${quote.cluster}`,
+    `network: ${quote.network} (${clusterLabel(quote.cluster, quote.network)})`,
     `asset:   ${quote.asset}`,
     `to:      ${quote.to}`,
     `amount:  ${quote.amount}`,

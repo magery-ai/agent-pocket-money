@@ -1,4 +1,5 @@
 {
+  "cluster": "testnet",
   "mode": "confirm",
   "solana": {
     "SOL": {

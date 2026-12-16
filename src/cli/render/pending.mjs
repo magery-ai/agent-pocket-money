@@ -1,6 +1,7 @@
 /**
  * @typedef {object} PendingView
  * @property {string} id
+ * @property {string} cluster
  * @property {string} network
  * @property {string} asset
  * @property {string} amount
@@ -9,11 +10,12 @@
  * @property {boolean} approved
  */
 
-/** @typedef {{ id: string, network: string, asset: string, amount: string, to: string, expires: string, approved: string }} TableRow */
+/** @typedef {{ id: string, cluster: string, network: string, asset: string, amount: string, to: string, expires: string, approved: string }} TableRow */
 
 /**
- * The §8.1 pending table: id, terms, expiry and approved state, oldest first
- * (the op already sorts by ULID). Expiry shows the UTC clock time.
+ * The §8.1 pending table: id, cluster, terms, expiry and approved state,
+ * oldest first (the op already sorts by ULID). Expiry shows the UTC clock
+ * time.
  *
  * @param {{ requests: PendingView[] }} view
  * @returns {string}
@@ -21,6 +23,7 @@
 export function renderPendingHuman(view) {
   const rows = view.requests.map((request) => ({
     id: request.id,
+    cluster: request.cluster,
     network: request.network,
     asset: request.asset,
     amount: request.amount,
@@ -30,6 +33,7 @@ export function renderPendingHuman(view) {
   }));
   const width = {
     id: columnWidth('id', rows, 'id', 10),
+    cluster: columnWidth('cluster', rows, 'cluster', 9),
     network: columnWidth('network', rows, 'network', 9),
     asset: columnWidth('asset', rows, 'asset', 7),
     amount: columnWidth('amount', rows, 'amount', 8),
@@ -49,6 +53,7 @@ export function renderPendingJson(view) {
   return {
     requests: view.requests.map((request) => ({
       id: request.id,
+      cluster: request.cluster,
       network: request.network,
       asset: request.asset,
       amount: request.amount,
@@ -81,8 +86,9 @@ function columnWidth(header, rows, key, min) {
 
 /** @param {Record<string, number>} width @returns {string} */
 function headerLine(width) {
-  return `${'id'.padEnd(width.id)}${'network'.padEnd(width.network)}${'asset'.padEnd(width.asset)}`
-    + `${'amount'.padEnd(width.amount)}${'to'.padEnd(width.to)}${'expires'.padEnd(width.expires)}approved`;
+  return `${'id'.padEnd(width.id)}${'cluster'.padEnd(width.cluster)}${'network'.padEnd(width.network)}`
+    + `${'asset'.padEnd(width.asset)}${'amount'.padEnd(width.amount)}${'to'.padEnd(width.to)}`
+    + `${'expires'.padEnd(width.expires)}approved`;
 }
 
 /**
@@ -91,6 +97,7 @@ function headerLine(width) {
  * @returns {string}
  */
 function rowLine(row, width) {
-  return `${row.id.padEnd(width.id)}${row.network.padEnd(width.network)}${row.asset.padEnd(width.asset)}`
-    + `${row.amount.padEnd(width.amount)}${row.to.padEnd(width.to)}${row.expires.padEnd(width.expires)}${row.approved}`;
+  return `${row.id.padEnd(width.id)}${row.cluster.padEnd(width.cluster)}${row.network.padEnd(width.network)}`
+    + `${row.asset.padEnd(width.asset)}${row.amount.padEnd(width.amount)}${row.to.padEnd(width.to)}`
+    + `${row.expires.padEnd(width.expires)}${row.approved}`;
 }

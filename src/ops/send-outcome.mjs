@@ -87,7 +87,7 @@ function isDefinitive(error) {
  * @returns {void}
  */
 function recordNodeRejection(home, row, now) {
-  const state = fold(readRows(home), now).stateOf.get(row.id);
+  const state = fold(readRows(home), now, row.cluster).stateOf.get(row.id);
   if (state !== undefined && state !== 'open') return;
   appendRow(home, failedRow({
     id: newUlid(now), ts: now.toISOString(), ref: row.id, error: 'node rejected',

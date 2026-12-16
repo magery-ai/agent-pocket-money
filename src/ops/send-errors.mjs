@@ -68,6 +68,15 @@ export function hashMismatch(id) {
   );
 }
 
+/** @param {string} requestCluster @param {string} activeCluster @param {string} id @returns {ApprovalUnusable} */
+export function clusterMismatch(requestCluster, activeCluster, id) {
+  return new ApprovalUnusable(
+    'approval-unusable',
+    `approval-unusable: request ${id} belongs to ${requestCluster}, not ${activeCluster}; nothing was signed`,
+    { id, cause: 'cluster-mismatch', requestCluster, activeCluster },
+  );
+}
+
 /** @param {string} id @param {string} network @returns {ApprovalUnusable} */
 export function networkMismatch(id, network) {
   return new ApprovalUnusable(

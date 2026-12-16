@@ -9,6 +9,7 @@ import { expiredRow, failedRow, settledRow } from './schema.mjs';
 /** @typedef {{ solana: ChainAdapter, base: ChainAdapter }} Adapters */
 /** @typedef {import('./schema.mjs').SignedRow} SignedRow */
 /** @typedef {import('./schema.mjs').ResolutionRow} ResolutionRow */
+/** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
 /** @typedef {'settled' | 'failed' | 'unknown'} Outcome */
 
 /**
@@ -21,10 +22,11 @@ import { expiredRow, failedRow, settledRow } from './schema.mjs';
  * @param {string} home
  * @param {Adapters} adapters
  * @param {Date} now
+ * @param {Cluster} cluster
  * @returns {Promise<void>}
  */
-export async function resolve(home, adapters, now) {
-  return withLock(home, () => resolveLocked(home, adapters, now));
+export async function resolve(home, adapters, now, cluster) {
+  return withLock(home, () => resolveLocked(home, adapters, now, cluster));
 }
 
 /**
@@ -34,11 +36,13 @@ export async function resolve(home, adapters, now) {
  * @param {string} home
  * @param {Adapters} adapters
  * @param {Date} now
+ * @param {Cluster} cluster
  * @returns {Promise<void>}
  */
-export async function resolveLocked(home, adapters, now) {
-  const { openRows } = fold(readRows(home), now);
+export async function resolveLocked(home, adapters, now, cluster) {
+  const { openRows } = fold(readRows(home), now, cluster);
   for (const row of openRows) {
+    if (row.cluster !== cluster) continue;
     const outcome = await adapters[row.network].statusOf(row.hash);
     const resolution = resolutionFor(row, outcome, now);
     if (resolution !== null) appendRow(home, resolution);

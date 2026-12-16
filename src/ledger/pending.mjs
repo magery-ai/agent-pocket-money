@@ -1,29 +1,36 @@
-import { closeSync, fchmodSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync } from 'node:fs';
+import { isCluster } from '../net/cluster.mjs';
 import { ApprovalUnusable, UsageError } from '../shared/errors.mjs';
 import { isUlid, newCode } from '../shared/id.mjs';
 import { intentHash } from '../shared/json.mjs';
 import { pendingDir, pendingPath } from '../shared/paths.mjs';
+import { writePending } from './pending-write.mjs';
 
 /** @typedef {'solana' | 'base'} Network @typedef {'SOL' | 'ETH' | 'USDC'} Asset @typedef {'auto' | 'confirm'} PolicyMode */
-/** @typedef {{ v: 1, id: string, createdAt: string, expiresAt: string, network: Network, asset: Asset,
- * to: string, amount: string, feeEstimate: string, feeAsset: Asset, policyMode: PolicyMode,
- * intentHash: string, code: string, approvedAt?: string }} PendingRequest */
+/** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
+/** @typedef {{ v: 1, id: string, createdAt: string, expiresAt: string, cluster: Cluster, network: Network,
+ * asset: Asset, to: string, amount: string, feeEstimate: string, feeAsset: Asset,
+ * policyMode: PolicyMode, intentHash: string, code: string, approvedAt?: string }} PendingRequest */
+/** @typedef {Omit<PendingRequest, 'cluster'> & { cluster?: Cluster }} PendingFile */
 
 const TTL_MS = 15 * 60 * 1000;
-const FILE_MODE = 0o600; const DIR_MODE = 0o700;
 const HASH = /^[0-9a-f]{64}$/; const CODE = /^[0-9A-HJKMNP-TV-Z]{6}$/;
-let tempSeq = 0;
 
-/** @param {string} home @param {{ id: string, now: Date, intent: { network: Network, asset: Asset, to: string, amount: string }, feeEstimate: string, feeAsset: Asset, policyMode: PolicyMode }} input @returns {PendingRequest} */
+/** @param {string} home @param {{ id: string, now: Date, intent: { cluster: Cluster, network: Network, asset: Asset, to: string, amount: string }, feeEstimate: string, feeAsset: Asset, policyMode: PolicyMode }} input @returns {PendingRequest} */
 export function createPending(home, { id, now, intent, feeEstimate, feeAsset, policyMode }) {
   if (!isUlid(id)) throw new UsageError('usage', `usage: request id "${id}" is not a ULID`, { id });
+  if (!isCluster(intent.cluster)) {
+    throw new UsageError('usage', 'usage: pending request needs cluster "testnet" or "mainnet"', {
+      cluster: /** @type {unknown} */ (intent.cluster),
+    });
+  }
   /** @type {PendingRequest} */
   const row = {
     v: 1, id, createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + TTL_MS).toISOString(),
-    network: intent.network, asset: intent.asset, to: intent.to, amount: intent.amount,
+    cluster: intent.cluster, network: intent.network, asset: intent.asset, to: intent.to, amount: intent.amount,
     feeEstimate, feeAsset, policyMode, intentHash: intentHash(intent), code: newCode(),
   };
-  write(home, row); return row;
+  writePending(home, row); return row;
 }
 
 /** @param {string} home @param {string} id @returns {PendingRequest} */
@@ -39,7 +46,8 @@ export function readPending(home, id) {
   /** @type {unknown} */ let value;
   try { value = JSON.parse(text); } catch { throw unusable(id, 'json'); }
   assertPending(value, id);
-  return value;
+  if (value.cluster === undefined) value.cluster = 'testnet';
+  return /** @type {PendingRequest} */ (value);
 }
 
 /** @param {string} home @returns {PendingRequest[]} */
@@ -63,7 +71,7 @@ export function listPending(home) {
 export function approvePending(home, id, now) {
   const row = openPending(home, id, now);
   row.approvedAt = now.toISOString();
-  write(home, row); return row;
+  writePending(home, row); return row;
 }
 
 /** @param {string} home @param {string} id @param {Date} now @returns {PendingRequest} */
@@ -77,9 +85,11 @@ export function deletePending(home, id) {
   if (isUlid(id)) rmSync(pendingPath(home, id), { force: true });
 }
 
-/** @param {string} home @param {string} hash @param {Date} [now] @returns {PendingRequest | null} */
-export function findPendingByIntentHash(home, hash, now = new Date()) {
-  for (const row of listPending(home)) if (row.intentHash === hash && !isExpired(row, now)) return row;
+/** @param {string} home @param {string} hash @param {Cluster} cluster @param {Date} [now] @returns {PendingRequest | null} */
+export function findPendingByIntentHash(home, hash, cluster, now = new Date()) {
+  for (const row of listPending(home)) {
+    if (row.intentHash === hash && row.cluster === cluster && !isExpired(row, now)) return row;
+  }
   return null;
 }
 
@@ -99,31 +109,12 @@ export function openPending(home, id, now) {
   if (isExpired(row, now)) throw unusable(id, 'expired'); return row;
 }
 
-/** @param {string} home @param {PendingRequest} row @returns {void} */
-function write(home, row) {
-  mkdirSync(pendingDir(home), { recursive: true, mode: DIR_MODE });
-  const target = pendingPath(home, row.id);
-  const temp = `${target}.${process.pid}.${tempSeq++}.tmp`;
-  let fd;
-  try {
-    fd = openSync(temp, 'wx', FILE_MODE);
-    fchmodSync(fd, FILE_MODE);
-    writeSync(fd, `${JSON.stringify(row)}\n`);
-    fsyncSync(fd);
-    closeSync(fd); fd = undefined;
-    renameSync(temp, target);
-  } catch (error) {
-    if (fd !== undefined) closeSync(fd);
-    rmSync(temp, { force: true });
-    throw error;
-  }
-}
-
-/** @param {unknown} value @param {string} id @returns {asserts value is PendingRequest} */
+/** @param {unknown} value @param {string} id @returns {asserts value is PendingFile} */
 function assertPending(value, id) {
   if (!isRecord(value)) throw unusable(id, 'shape');
   if (value.v !== 1 || !isUlid(value.id) || value.id !== id) throw unusable(id, 'id');
   if (!isTime(value.createdAt) || !isTime(value.expiresAt)) throw unusable(id, 'time');
+  if (value.cluster !== undefined && !isCluster(value.cluster)) throw unusable(id, 'cluster');
   if (!isNetwork(value.network) || !isAsset(value.asset) || !isAsset(value.feeAsset)) throw unusable(id, 'asset');
   if (!isText(value.to) || !isText(value.amount) || !isText(value.feeEstimate)) throw unusable(id, 'terms');
   if (value.policyMode !== 'auto' && value.policyMode !== 'confirm') throw unusable(id, 'mode');

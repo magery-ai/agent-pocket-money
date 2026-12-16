@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-15
+
+### Added
+
+- Mainnet support for Solana and Base, opt-in per wallet through the policy's
+  `cluster` field. Testnet remains the default.
+
+### Changed
+
+- The policy schema gains a required `cluster` field; one shared limit block
+  applies to whichever cluster is active.
+- `create`, `import`, `balance`, `receive`, `send`, `status`, `policy` and
+  `history` accept `--cluster`; it can only downgrade to testnet.
+- Keys live under `keys/<cluster>/`, and the daily counter is per cluster.
+
+Existing testnet policies and keys keep working: a policy without `cluster`
+reads as testnet.
+
 ## [0.2.2] - 2026-12-15
 
 ### Changed

@@ -1,4 +1,4 @@
-import { networkLabel, padAmount } from './format.mjs';
+import { clusterLabel, padAmount } from './format.mjs';
 
 /**
  * @typedef {object} AssetView
@@ -9,23 +9,25 @@ import { networkLabel, padAmount } from './format.mjs';
  * @property {boolean} closed
  */
 
-/** @typedef {{ network: string, assets: AssetView[] }} NetworkView */
-/** @typedef {{ networks: NetworkView[], openNotes: string[] }} BalanceView */
+/** @typedef {'solana' | 'base'} Network */
+/** @typedef {{ network: Network, assets: AssetView[] }} NetworkView */
+/** @typedef {{ cluster: string, networks: NetworkView[], openNotes: string[] }} BalanceView */
 
 /**
- * The §8.1 balance block: per network and asset, the on-chain balance and the
- * remaining daily limit. Ruling R13 pads to two fraction digits; a closed limit
- * prints `0.00 / 0.00 left (closed)` even when the chain balance is nonzero.
- * Unresolved-send notes come last and keep their canonical amount (R14).
+ * The §8.1 balance block: the active cluster, then per network and asset the
+ * on-chain balance and the remaining daily limit. Ruling R13 pads to two
+ * fraction digits; a closed limit prints `0.00 / 0.00 left (closed)` even when
+ * the chain balance is nonzero. Unresolved-send notes come last and keep their
+ * canonical amount (R14).
  *
  * @param {BalanceView} view
  * @returns {string}
  */
 export function renderBalanceHuman(view) {
   /** @type {string[]} */
-  const lines = [];
+  const lines = [`cluster: ${view.cluster}`];
   for (const network of view.networks) {
-    lines.push(`${network.network} (${networkLabel(network.network)})`);
+    lines.push(`${network.network} (${clusterLabel(view.cluster, network.network)})`);
     for (const asset of network.assets) lines.push(assetLine(asset));
   }
   lines.push(...view.openNotes);
@@ -37,10 +39,11 @@ export function renderBalanceHuman(view) {
  * human prose, so neither appears here; balances stay canonical (R13).
  *
  * @param {BalanceView} view
- * @returns {{ networks: Array<{ network: string, assets: Array<{ symbol: string, balance: string, remainingToday: string, resetsIn: string | null }> }> }}
+ * @returns {{ cluster: string, networks: Array<{ network: string, assets: Array<{ symbol: string, balance: string, remainingToday: string, resetsIn: string | null }> }> }}
  */
 export function renderBalanceJson(view) {
   return {
+    cluster: view.cluster,
     networks: view.networks.map((network) => ({
       network: network.network,
       assets: network.assets.map((asset) => ({

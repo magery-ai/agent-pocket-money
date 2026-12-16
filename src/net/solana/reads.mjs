@@ -29,9 +29,10 @@ export async function latestBlockhash(rpc) {
  * @param {SolanaRpc} rpc
  * @param {string} addressText
  * @param {Asset} asset
+ * @param {string} usdcMint
  * @returns {Promise<string>}
  */
-export async function balanceOf(rpc, addressText, asset) {
+export async function balanceOf(rpc, addressText, asset, usdcMint) {
   const owner = normalizeAddress(addressText);
   const canonical = selectAsset(asset);
   if (canonical.symbol === 'SOL') {
@@ -42,7 +43,7 @@ export async function balanceOf(rpc, addressText, asset) {
       throw chainFailure(error, 'getBalance');
     }
   }
-  const ata = await associatedTokenAddress(owner);
+  const ata = await associatedTokenAddress(owner, usdcMint);
   try {
     const { value } = await rpc.getTokenAccountBalance(ata).send();
     return formatAmount(BigInt(value.amount), USDC_DECIMALS);
@@ -100,13 +101,14 @@ export async function statusOf(rpc, hash) {
  * @param {SolanaRpc} rpc
  * @param {string} to
  * @param {Asset} asset
+ * @param {string} usdcMint
  * @returns {Promise<void>}
  */
-export async function preflight(rpc, to, asset) {
+export async function preflight(rpc, to, asset, usdcMint) {
   const owner = normalizeAddress(to);
   const selected = selectAsset(asset);
   if (selected.symbol === 'SOL') return;
-  const ata = await associatedTokenAddress(owner);
+  const ata = await associatedTokenAddress(owner, usdcMint);
   let account;
   try {
     ({ value: account } = await rpc.getAccountInfo(ata, { encoding: 'base64' }).send());

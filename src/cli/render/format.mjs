@@ -1,17 +1,4 @@
-/** @typedef {'solana' | 'base'} Network */
-
-/** @type {Record<Network, string>} */
-const LABELS = { solana: 'devnet', base: 'sepolia' };
-
-/**
- * The testnet label printed after a network name: `solana (devnet)`.
- *
- * @param {string} network
- * @returns {string}
- */
-export function networkLabel(network) {
-  return /** @type {Network} */ (network) === 'base' ? LABELS.base : LABELS.solana;
-}
+export { clusterLabel } from '../../net/cluster.mjs';
 
 /**
  * Human amounts show at least two fraction digits without losing precision

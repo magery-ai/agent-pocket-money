@@ -1,14 +1,14 @@
 import { readRows } from '../ledger/append.mjs';
 import { fold } from '../ledger/fold.mjs';
-import { withLock } from '../ledger/lock.mjs';
-import { deletePending, openPending } from '../ledger/pending.mjs';
+import { openPending } from '../ledger/pending.mjs';
 import { resolveLocked } from '../ledger/resolve.mjs';
 import { loadPolicy } from '../policy/load.mjs';
 import { formatAmount, parseAmount } from '../shared/amount.mjs';
-import { ChainError, Reverted } from '../shared/errors.mjs';
+import { ChainError } from '../shared/errors.mjs';
 import { intentHash } from '../shared/json.mjs';
 import { estimateAndCheck } from './send-assess.mjs';
 import {
+  clusterMismatch,
   feeJumped,
   hashMismatch,
   modeChanged,
@@ -16,14 +16,15 @@ import {
   normalizePending,
   notApproved,
   tooManyOpenRows,
-  unknownConsumed,
 } from './send-errors.mjs';
-import { broadcastSignedRow, resultFor, signAndBroadcast } from './send-sign.mjs';
+import { lockedWithCluster } from './send-result.mjs';
+import { replayConsumed } from './send-replay.mjs';
+import { signAndBroadcast } from './send-sign.mjs';
 import { readKeyHex, termsFor } from './send-terms.mjs';
 
 /** @typedef {import('../net/adapter.mjs').ChainAdapter} ChainAdapter */
+/** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
 /** @typedef {{ solana: ChainAdapter, base: ChainAdapter }} Adapters */
-/** @typedef {import('../ledger/schema.mjs').Row} Row */
 /** @typedef {import('../ledger/schema.mjs').SignedRow} SignedRow */
 /** @typedef {import('./send-sign.mjs').SendResult} SendResult */
 /** @typedef {import('./send-terms.mjs').Terms} Terms */
@@ -39,35 +40,43 @@ const OPEN_ROW_LIMIT = 3;
  * guards, fee and terms before the first signature.
  *
  * @param {{ home: string, id: string, network?: string, adapters: Adapters,
- *   now?: Date }} input
- * @returns {Promise<SendResult>}
+ *   now?: Date, cluster: Cluster }} input
+ * @returns {Promise<SendResult & { cluster: Cluster }>}
  */
-export async function executeSend({ home, id, network, adapters, now = new Date() }) {
-  return withLock(home, async () => {
-    await resolveLocked(home, adapters, now);
-    const rows = readRows(home);
-    /** @type {SignedRow | undefined} */
-    let consumed;
-    for (const row of rows) {
+export async function executeSend({ home, id, network, adapters, now = new Date(), cluster }) {
+  return lockedWithCluster(home, cluster, async () => {
+    /** @type {SignedRow | undefined} */ let consumed;
+    for (const row of readRows(home)) {
       if (row.type === 'signed' && row.approvalId === id) { consumed = row; break; }
     }
-    if (consumed !== undefined) {
-      return replayConsumed({ home, row: consumed, rows, id, adapters, now });
+    /** @type {import('../ledger/pending.mjs').PendingRequest | undefined} */ let open;
+    if (consumed === undefined) {
+      open = openPending(home, id, now);
+      if (open.cluster !== cluster) throw clusterMismatch(open.cluster, cluster, id);
+    } else if (consumed.cluster !== cluster) {
+      throw clusterMismatch(consumed.cluster, cluster, id);
     }
-
-    const pending = openPending(home, id, now);
+    await resolveLocked(home, adapters, now, cluster);
+    const rows = readRows(home);
+    if (consumed !== undefined) {
+      return replayConsumed({ home, row: consumed, rows, id, adapters, now, cluster });
+    }
+    const pending = /** @type {import('../ledger/pending.mjs').PendingRequest} */ (open);
     if (pending.approvedAt === undefined) throw notApproved(id);
     const policy = loadPolicy(home);
     if (policy.mode !== pending.policyMode) throw modeChanged(id);
 
     const target = normalizePending(id, () => termsFor({
+      cluster,
       network: pending.network,
       asset: pending.asset,
       to: pending.to,
       amount: pending.amount,
       adapters,
     }));
-    const { feeEstimate, feeUnits } = await estimateAndCheck({ home, policy, target, now });
+    const { feeEstimate, feeUnits } = await estimateAndCheck({
+      home, policy, target, now, cluster,
+    });
     const pendingFee = normalizePending(
       id,
       () => parseAmount(pending.feeEstimate, feeEstimate.asset.decimals),
@@ -75,12 +84,14 @@ export async function executeSend({ home, id, network, adapters, now = new Date(
     if (feeUnits > pendingFee * 2n) throw feeJumped(id);
     if (intentHash(intentOf(pending)) !== pending.intentHash) throw hashMismatch(id);
     if (network !== undefined && network !== pending.network) throw networkMismatch(id, network);
-    const open = fold(rows, now).openRows.filter((row) => row.network === pending.network);
-    if (open.length >= OPEN_ROW_LIMIT) throw tooManyOpenRows(pending.network, OPEN_ROW_LIMIT);
+    const openRows = fold(rows, now, cluster).openRows
+      .filter((row) => row.network === pending.network && row.cluster === cluster);
+    if (openRows.length >= OPEN_ROW_LIMIT) throw tooManyOpenRows(pending.network, OPEN_ROW_LIMIT);
     await runPreflight(target);
 
-    const keyHex = readKeyHex(home, pending.network);
+    const keyHex = readKeyHex(home, cluster, pending.network);
     const intent = {
+      cluster: pending.cluster,
       network: pending.network,
       asset: target.asset,
       to: target.to,
@@ -88,33 +99,11 @@ export async function executeSend({ home, id, network, adapters, now = new Date(
       fee: formatAmount(feeUnits, feeEstimate.asset.decimals),
       feeAsset: feeEstimate.asset,
     };
-    return signAndBroadcast({
+    const sent = await signAndBroadcast({
       home, intent, keyHex, adapters, now, approvalId: id, pendingId: pending.id,
     });
+    return { ...sent, cluster };
   });
-}
-
-/**
- * The crash-recovery path (§11.2 step 1). `resolveLocked` has already appended
- * any resolution row the chain now justifies, so the state here is current.
- *
- * @param {{ home: string, row: SignedRow, rows: Row[], id: string,
- *   adapters: Adapters, now: Date }} input
- * @returns {Promise<SendResult>}
- */
-async function replayConsumed({ home, row, rows, id, adapters, now }) {
-  deletePending(home, id);
-  const state = fold(rows, now).stateOf.get(row.id);
-  if (state === 'settled') return resultFor(row, id, 'settled');
-  if (state === 'failed') {
-    throw new Reverted(
-      'reverted',
-      `reverted: transaction ${row.hash} failed on chain`,
-      { hash: row.hash, result: resultFor(row, id, 'failed') },
-    );
-  }
-  if (state !== 'open') throw unknownConsumed(row, id);
-  return broadcastSignedRow({ home, row, adapters, now, requestId: id });
 }
 
 /**
@@ -123,10 +112,7 @@ async function replayConsumed({ home, row, rows, id, adapters, now }) {
  */
 function intentOf(pending) {
   return {
-    network: pending.network,
-    asset: pending.asset,
-    to: pending.to,
-    amount: pending.amount,
+    network: pending.network, asset: pending.asset, to: pending.to, amount: pending.amount,
   };
 }
 

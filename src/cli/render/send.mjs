@@ -1,9 +1,10 @@
-import { networkLabel } from './format.mjs';
+import { clusterLabel } from './format.mjs';
 import { resultObject } from './error.mjs';
 
 /**
  * @typedef {object} SendView
  * @property {'confirm' | 'auto'} mode
+ * @property {string} cluster
  * @property {string | null} requestId
  * @property {string | null} hash
  * @property {string | null} outcome
@@ -51,6 +52,7 @@ export function renderSendJson(result) {
   /** @type {Record<string, unknown>} */
   const object = {
     mode: result.mode,
+    cluster: result.cluster,
     requestId: result.requestId ?? null,
     hash: result.hash ?? null,
     outcome: result.outcome ?? null,
@@ -75,8 +77,9 @@ function confirmBlock(result) {
     : 'existing request reused';
   return [
     first,
+    `cluster: ${result.cluster}`,
     `request: ${result.requestId}`,
-    `network: ${result.network} (${networkLabel(result.network)})`,
+    `network: ${result.network} (${clusterLabel(result.cluster, result.network)})`,
     `asset:   ${result.asset}`,
     `to:      ${result.to}`,
     `amount:  ${result.amount}`,
@@ -98,8 +101,9 @@ function confirmBlock(result) {
 function autoBlock(result) {
   return [
     'sent',
+    `cluster: ${result.cluster}`,
     `hash:    ${result.hash}`,
-    `network: ${result.network} (${networkLabel(result.network)})`,
+    `network: ${result.network} (${clusterLabel(result.cluster, result.network)})`,
     `asset:   ${result.asset}`,
     `amount:  ${result.amount}`,
     `fee:     ${result.fee ?? result.feeEstimate} ${result.feeAsset}`,

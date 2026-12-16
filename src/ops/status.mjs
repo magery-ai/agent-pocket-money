@@ -1,4 +1,5 @@
 import { readRows } from '../ledger/append.mjs';
+import { DEFAULT_CLUSTER } from '../net/cluster.mjs';
 import { ChainError, UsageError } from '../shared/errors.mjs';
 
 /** @typedef {import('../net/adapter.mjs').ChainAdapter} ChainAdapter */
@@ -6,51 +7,60 @@ import { ChainError, UsageError } from '../shared/errors.mjs';
 /** @typedef {import('../ledger/schema.mjs').Row} Row */
 /** @typedef {import('../ledger/schema.mjs').SignedRow} SignedRow */
 /** @typedef {'solana' | 'base'} Network */
+/** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
+/** @typedef {{ network: Network, cluster: Cluster }} Recorded */
+/** @typedef {{ hash: string, network: Network, cluster: Cluster, outcome: Outcome }} StatusView */
 /** @typedef {'settled' | 'failed' | 'unknown'} Outcome */
-/** @typedef {{ hash: string, network: Network, outcome: Outcome }} StatusView */
 
 /**
- * The network the ledger already recorded for a transaction hash: a `signed`
- * row's own network, or the `signed` row a `settled` row references (§8,
- * §11.3). `null` when the hash is unknown.
+ * The network and cluster the ledger already recorded for a transaction hash:
+ * a `signed` row's own fields, or the `signed` row a `settled` row references
+ * (§8, §11.3). `null` when the hash is unknown.
  *
  * @param {string} home
  * @param {string} hash
- * @returns {Network | null}
+ * @returns {Recorded | null}
  */
-export function recordedNetwork(home, hash) {
-  return networkFor(readRows(home), hash);
+export function recordedCluster(home, hash) {
+  return clusterFor(readRows(home), hash);
 }
 
 /**
  * The read-only `status` op (§8, §11.3, invariant 3): ask the chain about one
  * hash and report the answer. It never takes the lock, never appends a row and
- * never resolves. The network comes from the caller or, when omitted, from the
- * ledger; an unrecorded hash needs `--network`.
+ * never resolves. The network and cluster come from the caller or, when
+ * omitted, from the ledger; an unrecorded hash needs `--network`.
  *
- * @param {{ home: string, hash: string, network?: Network, adapters: Adapters }} args
+ * @param {{ home: string, hash: string, network?: Network, cluster?: Cluster,
+ *   adapters: Adapters }} args
  * @returns {Promise<StatusView>}
  */
-export async function showStatus({ home, hash, network, adapters }) {
-  const recorded = network ?? recordedNetwork(home, hash);
-  if (recorded === null) throw unknownHash(hash);
-  const outcome = await askStatus(adapters[recorded], recorded, hash);
-  return { hash, network: recorded, outcome };
+export async function showStatus({ home, hash, network, cluster, adapters }) {
+  const recorded = network === undefined || cluster === undefined
+    ? recordedCluster(home, hash)
+    : null;
+  const selectedNetwork = network ?? recorded?.network ?? null;
+  if (selectedNetwork === null) throw unknownHash(hash);
+  const selectedCluster = cluster ?? recorded?.cluster ?? DEFAULT_CLUSTER;
+  const outcome = await askStatus(adapters[selectedNetwork], selectedNetwork, hash);
+  return { hash, network: selectedNetwork, cluster: selectedCluster, outcome };
 }
 
 /**
  * @param {Row[]} rows
  * @param {string} hash
- * @returns {Network | null}
+ * @returns {Recorded | null}
  */
-function networkFor(rows, hash) {
+function clusterFor(rows, hash) {
   for (const row of rows) {
-    if (row.type === 'signed' && row.hash === hash) return row.network;
+    if (row.type === 'signed' && row.hash === hash) {
+      return { network: row.network, cluster: row.cluster };
+    }
   }
   for (const row of rows) {
     if (row.type !== 'settled' || row.hash !== hash) continue;
     const signed = findSigned(rows, row.ref);
-    return signed === undefined ? null : signed.network;
+    return signed === undefined ? null : { network: signed.network, cluster: signed.cluster };
   }
   return null;
 }

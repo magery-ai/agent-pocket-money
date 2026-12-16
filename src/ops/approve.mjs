@@ -5,8 +5,10 @@ import { approvePending, deletePending, isExpired, listPending, openPending } fr
 import { loadPolicy } from '../policy/load.mjs';
 import { UsageError } from '../shared/errors.mjs';
 import { confirmAmount } from './approve-amount.mjs';
+import { clusterMismatch } from './send-errors.mjs';
 
 /** @typedef {import('../cli/render/approve.mjs').ApproveView} ApproveView */
+/** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
 
 /**
  * Approve one pending request (§11.2). The lock is taken first; expired files
@@ -16,15 +18,17 @@ import { confirmAmount } from './approve-amount.mjs';
  * writes nothing. This op never signs, resolves no chain truth, reads no key,
  * and touches no network.
  *
- * @param {{ home: string, id: string, prompt?: (view: ApproveView) => Promise<string>, code?: string, now?: Date }} args
- * @returns {Promise<{ id: string, approved: true }>}
+ * @param {{ home: string, id: string, prompt?: (view: ApproveView) => Promise<string>, code?: string,
+ *   now?: Date, cluster: Cluster }} args
+ * @returns {Promise<{ id: string, approved: true, cluster: Cluster }>}
  */
-export async function approveRequest({ home, id, prompt, code, now = new Date() }) {
+export async function approveRequest({ home, id, prompt, code, now = new Date(), cluster }) {
   return withLock(home, async () => {
     unlinkExpired(home, now);
     const row = openPending(home, id, now);
+    if (row.cluster !== cluster) throw clusterMismatch(row.cluster, cluster, id);
     const policy = loadPolicy(home);
-    const { byAsset, openRows } = fold(readRows(home), now);
+    const { byAsset, openRows } = fold(readRows(home), now, cluster);
 
     if (code !== undefined) {
       if (!codeMatches(code, row.code)) throw codeMismatch(row.id);
@@ -33,7 +37,7 @@ export async function approveRequest({ home, id, prompt, code, now = new Date() 
     }
 
     approvePending(home, row.id, now);
-    return { id: row.id, approved: /** @type {true} */ (true) };
+    return { id: row.id, approved: /** @type {true} */ (true), cluster: row.cluster };
   });
 }
 

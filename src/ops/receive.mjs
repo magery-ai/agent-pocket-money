@@ -1,24 +1,33 @@
 import { UsageError } from '../shared/errors.mjs';
-import { baseKeyPath, solanaKeyPath } from '../shared/paths.mjs';
+import { clusterKeyPath, keyPath } from '../shared/paths.mjs';
 import { readKeyFile } from '../wallet/keys.mjs';
 
 /** @typedef {import('../net/adapter.mjs').ChainAdapter} ChainAdapter */
+/** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
 /** @typedef {{ solana: ChainAdapter, base: ChainAdapter }} Adapters */
 /** @typedef {'solana' | 'base'} Network */
-/** @typedef {{ network: Network, address: string }} ReceiveResult */
+/** @typedef {{ cluster: Cluster, network: Network, address: string, keyPath: string, legacy: boolean }} ReceiveResult */
 
 /**
  * Derive one network's receiving address from its stored key. Read-only: no
  * lock, no write, no network call (§8.1). A missing key is a `UsageError` that
- * names the network and path but never the key material.
+ * names the network and path but never the key material. `legacy` says the
+ * address came from the 0.2.x `keys/<network>.key` layout.
  *
- * @param {{ home: string, network: string, adapters: Adapters }} args
+ * @param {{ home: string, network: string, adapters: Adapters, cluster: Cluster }} args
  * @returns {ReceiveResult}
  */
-export function showReceive({ home, network, adapters }) {
+export function showReceive({ home, network, adapters, cluster }) {
   if (!isNetwork(network)) throw unknownNetwork(network);
-  const path = network === 'solana' ? solanaKeyPath(home) : baseKeyPath(home);
-  return { network, address: adapters[network].addressOf(readStoredKey(network, path)) };
+  const path = keyPath(home, cluster, network);
+  const address = adapters[network].addressOf(readStoredKey(network, path));
+  return {
+    cluster,
+    network,
+    address,
+    keyPath: path,
+    legacy: path !== clusterKeyPath(home, cluster, network),
+  };
 }
 
 /**

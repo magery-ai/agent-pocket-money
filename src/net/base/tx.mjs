@@ -1,6 +1,6 @@
 import { encodeFunctionData, keccak256, parseAbi } from 'viem';
 import { ChainError, UsageError } from '../../shared/errors.mjs';
-import { CHAIN_ID, USDC_ADDRESS, network } from './assets.mjs';
+import { network } from './assets.mjs';
 import { chainFailure } from './failures.mjs';
 
 /** @typedef {import('../adapter.mjs').Asset} Asset */
@@ -21,18 +21,19 @@ export const ERC20_ABI = parseAbi([
 
 /**
  * The JSON-RPC call shape for one payment: a value transfer for ETH or an
- * ERC-20 `transfer` to the fixed USDC contract.
+ * ERC-20 `transfer` to the cluster's USDC contract.
  *
  * @param {Asset} asset
  * @param {string} to canonical recipient
  * @param {bigint} amount integer base units
+ * @param {string} usdcAddress
  * @returns {PaymentCall}
  */
-export function paymentCall(asset, to, amount) {
+export function paymentCall(asset, to, amount, usdcAddress) {
   const recipient = /** @type {`0x${string}`} */ (to);
   if (asset.symbol === 'ETH') return { to: recipient, value: amount };
   return {
-    to: USDC_ADDRESS,
+    to: /** @type {`0x${string}`} */ (usdcAddress),
     data: encodeFunctionData({
       abi: ERC20_ABI,
       functionName: 'transfer',
@@ -73,9 +74,10 @@ export async function readFees(client) {
  * @param {BaseClient} client
  * @param {import('viem/accounts').PrivateKeyAccount} account
  * @param {PaymentCall} call
+ * @param {number} chainId
  * @returns {Promise<{ hash: string, raw: string }>}
  */
-export async function signPayment(client, account, call) {
+export async function signPayment(client, account, call, chainId) {
   const from = account.address.toLowerCase();
   let nonce;
   try {
@@ -94,7 +96,7 @@ export async function signPayment(client, account, call) {
 
   /** @type {import('viem').TransactionSerializableEIP1559} */
   const transaction = {
-    chainId: CHAIN_ID,
+    chainId,
     type: 'eip1559',
     nonce,
     gas,

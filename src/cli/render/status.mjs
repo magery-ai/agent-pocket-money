@@ -1,6 +1,6 @@
-import { networkLabel } from './format.mjs';
+import { clusterLabel } from './format.mjs';
 
-/** @typedef {{ hash: string, network: string, outcome: string }} StatusView */
+/** @typedef {{ hash: string, cluster: string, network: string, outcome: string }} StatusView */
 
 /**
  * @param {StatusView} view
@@ -9,7 +9,8 @@ import { networkLabel } from './format.mjs';
 export function renderStatusHuman(view) {
   return [
     `hash:    ${view.hash}`,
-    `network: ${view.network} (${networkLabel(view.network)})`,
+    `cluster: ${view.cluster}`,
+    `network: ${view.network} (${clusterLabel(view.cluster, view.network)})`,
     `outcome: ${view.outcome}`,
     '',
   ].join('\n');
@@ -17,8 +18,8 @@ export function renderStatusHuman(view) {
 
 /**
  * @param {StatusView} view
- * @returns {{ hash: string, network: string, outcome: string }}
+ * @returns {{ hash: string, cluster: string, network: string, outcome: string }}
  */
 export function renderStatusJson(view) {
-  return { hash: view.hash, network: view.network, outcome: view.outcome };
+  return { hash: view.hash, cluster: view.cluster, network: view.network, outcome: view.outcome };
 }

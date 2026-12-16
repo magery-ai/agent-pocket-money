@@ -12,7 +12,8 @@ export { resultFor } from './send-outcome.mjs';
 /** @typedef {import('../ledger/schema.mjs').SignedRow} SignedRow */
 /** @typedef {import('./send-result.mjs').Outcome} Outcome */
 /** @typedef {import('./send-result.mjs').SendResult} SendResult */
-/** @typedef {import('../net/adapter.mjs').SendIntent & { fee: string, feeAsset: Asset }} LogIntent */
+/** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
+/** @typedef {import('../net/adapter.mjs').SendIntent & { cluster: Cluster, fee: string, feeAsset: Asset }} LogIntent */
 
 /**
  * Sign, append the durable `signed` row, delete the pending file, broadcast,
@@ -33,6 +34,7 @@ export async function signAndBroadcast({
   const row = signedRow({
     id: newUlid(now),
     ts: now.toISOString(),
+    cluster: intent.cluster,
     network: intent.network,
     asset: intent.asset.symbol,
     amount: intent.amount,

@@ -9,7 +9,7 @@ import { cancelPending } from '../ledger/pending.mjs';
  * `12` and is left on disk for `pending` to unlink lazily.
  *
  * @param {{ home: string, id: string, now?: Date }} args
- * @returns {Promise<{ id: string, cancelled: true, network: string, asset: string, amount: string }>}
+ * @returns {Promise<{ id: string, cancelled: true, cluster: string, network: string, asset: string, amount: string }>}
  */
 export async function cancelRequest({ home, id, now = new Date() }) {
   return withLock(home, () => {
@@ -17,6 +17,7 @@ export async function cancelRequest({ home, id, now = new Date() }) {
     return {
       id: row.id,
       cancelled: /** @type {true} */ (true),
+      cluster: row.cluster,
       network: row.network,
       asset: row.asset,
       amount: row.amount,

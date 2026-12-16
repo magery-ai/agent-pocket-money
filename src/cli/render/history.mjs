@@ -6,9 +6,10 @@ import { redactRow } from '../../shared/json.mjs';
 /**
  * The §8.1 history block, oldest first. A resolution row prints the terms of
  * the `signed` row it references, so the amount and recipient are never lost.
- * Amounts stay canonical (R14).
+ * When `allClusters` is true a leading cluster column shows which cluster each
+ * row belongs to. Amounts stay canonical (R14).
  *
- * @param {{ rows: Row[] }} view
+ * @param {{ rows: Row[], allClusters?: boolean }} view
  * @returns {string}
  */
 export function renderHistoryHuman(view) {
@@ -17,10 +18,14 @@ export function renderHistoryHuman(view) {
   const signedById = new Map();
   for (const row of view.rows) if (row.type === 'signed') signedById.set(row.id, row);
 
+  const all = view.allClusters === true;
   const lines = view.rows.map((row) => {
     const signed = row.type === 'signed' ? row : signedById.get(row.ref);
-    if (signed === undefined) return `${row.ts}  -  -  -  -  ${row.type}`;
-    return `${row.ts}  ${signed.network}  ${signed.asset}  ${signed.amount}  to ${signed.to}  ${row.type}`;
+    const own = /** @type {{ cluster?: string }} */ (/** @type {unknown} */ (row)).cluster;
+    const cluster = own ?? signed?.cluster ?? '-';
+    const prefix = all ? `${cluster}  ` : '';
+    if (signed === undefined) return `${row.ts}  ${prefix}-  -  -  -  ${row.type}`;
+    return `${row.ts}  ${prefix}${signed.network}  ${signed.asset}  ${signed.amount}  to ${signed.to}  ${row.type}`;
   });
   return `${lines.join('\n')}\n`;
 }

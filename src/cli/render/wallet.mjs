@@ -1,8 +1,9 @@
-import { networkLabel } from './format.mjs';
+import { clusterLabel } from './format.mjs';
 
+/** @typedef {'solana' | 'base'} Network */
 /** @typedef {{ humanLines: string[] }} CreateView */
-/** @typedef {{ network: string, address: string, keyPath: string }} ImportView */
-/** @typedef {{ network: string, address: string }} ReceiveView */
+/** @typedef {{ cluster: string, network: Network, address: string, keyPath: string }} ImportView */
+/** @typedef {{ cluster: string, network: Network, address: string, keyPath: string, legacy: boolean }} ReceiveView */
 
 /**
  * `createWallet` already owns the §8.1 block; the renderer prints it one line
@@ -21,7 +22,8 @@ export function renderCreateHuman(result) {
  */
 export function renderImportHuman(result) {
   return [
-    `imported: ${result.network} (${networkLabel(result.network)})`,
+    `cluster: ${result.cluster}`,
+    `imported: ${result.network} (${clusterLabel(result.cluster, result.network)})`,
     `address:  ${result.address}`,
     `key file: ${result.keyPath}`,
     '',
@@ -33,5 +35,9 @@ export function renderImportHuman(result) {
  * @returns {string}
  */
 export function renderReceiveHuman(result) {
-  return `${result.network} (${networkLabel(result.network)}): ${result.address}\n`;
+  const lines = [
+    `${result.network} (${clusterLabel(result.cluster, result.network)}): ${result.address}`,
+  ];
+  if (result.legacy) lines.push(`key: legacy path ${result.keyPath} (${result.cluster})`);
+  return `${lines.join('\n')}\n`;
 }

@@ -18,7 +18,7 @@ import {
   TOKEN_PROGRAM_ADDRESS,
 } from '@solana-program/token';
 import { getTransferSolInstruction } from '@solana-program/system';
-import { USDC_DECIMALS, USDC_MINT } from './assets.mjs';
+import { USDC_DECIMALS } from './assets.mjs';
 
 /** @typedef {import('@solana/kit').Address} Address */
 /** @typedef {import('@solana/kit').Instruction} Instruction */
@@ -27,13 +27,14 @@ import { USDC_DECIMALS, USDC_MINT } from './assets.mjs';
 
 /**
  * @param {string} owner
+ * @param {string} usdcMint
  * @returns {Promise<Address>}
  */
-export async function associatedTokenAddress(owner) {
+export async function associatedTokenAddress(owner, usdcMint) {
   const [ata] = await findAssociatedTokenPda({
     owner: address(owner),
     tokenProgram: TOKEN_PROGRAM_ADDRESS,
-    mint: address(USDC_MINT),
+    mint: address(usdcMint),
   });
   return ata;
 }
@@ -46,19 +47,20 @@ export async function associatedTokenAddress(owner) {
  * @param {import('../adapter.mjs').Asset} asset
  * @param {string} to
  * @param {bigint} amount
+ * @param {string} usdcMint
  * @returns {Promise<Instruction>}
  */
-export async function instructionFor(signer, asset, to, amount) {
+export async function instructionFor(signer, asset, to, amount, usdcMint) {
   if (asset.symbol === 'SOL') {
     return getTransferSolInstruction({ source: signer, destination: address(to), amount });
   }
   const [source, destination] = await Promise.all([
-    associatedTokenAddress(signer.address),
-    associatedTokenAddress(to),
+    associatedTokenAddress(signer.address, usdcMint),
+    associatedTokenAddress(to, usdcMint),
   ]);
   return getTransferCheckedInstruction({
     source,
-    mint: address(USDC_MINT),
+    mint: address(usdcMint),
     destination,
     authority: signer,
     amount,

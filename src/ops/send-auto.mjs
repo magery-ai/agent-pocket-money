@@ -1,6 +1,5 @@
 import { readRows } from '../ledger/append.mjs';
 import { fold } from '../ledger/fold.mjs';
-import { withLock } from '../ledger/lock.mjs';
 import { resolveLocked } from '../ledger/resolve.mjs';
 import { loadPolicy } from '../policy/load.mjs';
 import { formatAmount } from '../shared/amount.mjs';
@@ -8,10 +7,12 @@ import { ChainError } from '../shared/errors.mjs';
 import { estimateAndCheck } from './send-assess.mjs';
 import { tooManyOpenRows } from './send-errors.mjs';
 import { findOpenMatch } from './send-match.mjs';
+import { lockedWithCluster } from './send-result.mjs';
 import { broadcastSignedRow, signAndBroadcast } from './send-sign.mjs';
 import { readKeyHex, termsFor } from './send-terms.mjs';
 
 /** @typedef {import('../net/adapter.mjs').ChainAdapter} ChainAdapter */
+/** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
 /** @typedef {{ solana: ChainAdapter, base: ChainAdapter }} Adapters */
 /** @typedef {import('./send-sign.mjs').SendResult} SendResult */
 /** @typedef {import('./send-terms.mjs').Terms} Terms */
@@ -25,33 +26,37 @@ const OPEN_ROW_LIMIT = 3;
  * signing, the durable append and the broadcast. Never creates a pending file.
  *
  * @param {{ home: string, network: string, asset: string, to: string, amount: string,
- *   adapters: Adapters, now?: Date }} args
- * @returns {Promise<SendResult>}
+ *   adapters: Adapters, now?: Date, cluster: Cluster }} args
+ * @returns {Promise<SendResult & { cluster: Cluster }>}
  */
 export async function autoSend({
-  home, network, asset, to, amount, adapters, now = new Date(),
+  home, network, asset, to, amount, adapters, now = new Date(), cluster,
 }) {
-  return withLock(home, async () => {
-    await resolveLocked(home, adapters, now);
-    const target = termsFor({ network, asset, to, amount, adapters });
-    const open = findOpenMatch(readRows(home), matchTarget(target), now);
+  return lockedWithCluster(home, cluster, async () => {
+    await resolveLocked(home, adapters, now, cluster);
+    const target = termsFor({ cluster, network, asset, to, amount, adapters });
+    const open = findOpenMatch(readRows(home), matchTarget(target, cluster), now);
     if (open !== null) {
-      return broadcastSignedRow({
+      const sent = await broadcastSignedRow({
         home, row: open, adapters, now, requestId: null, mode: 'auto',
       });
+      return { ...sent, cluster };
     }
 
     const policy = loadPolicy(home);
-    const { feeEstimate, feeUnits } = await estimateAndCheck({ home, policy, target, now });
-    const openRows = fold(readRows(home), now).openRows
-      .filter((row) => row.network === target.network);
+    const { feeEstimate, feeUnits } = await estimateAndCheck({
+      home, policy, target, now, cluster,
+    });
+    const openRows = fold(readRows(home), now, cluster).openRows
+      .filter((row) => row.network === target.network && row.cluster === cluster);
     if (openRows.length >= OPEN_ROW_LIMIT) {
       throw tooManyOpenRows(target.network, OPEN_ROW_LIMIT);
     }
     await runPreflight(target);
 
-    const keyHex = readKeyHex(home, target.network);
+    const keyHex = readKeyHex(home, cluster, target.network);
     const intent = {
+      cluster,
       network: target.network,
       asset: target.asset,
       to: target.to,
@@ -59,16 +64,19 @@ export async function autoSend({
       fee: formatAmount(feeUnits, feeEstimate.asset.decimals),
       feeAsset: feeEstimate.asset,
     };
-    return signAndBroadcast({ home, intent, keyHex, adapters, now, mode: 'auto' });
+    const sent = await signAndBroadcast({ home, intent, keyHex, adapters, now, mode: 'auto' });
+    return { ...sent, cluster };
   });
 }
 
 /**
  * @param {Terms} target
- * @returns {{ network: string, asset: string, to: string, units: bigint, decimals: number }}
+ * @param {Cluster} cluster
+ * @returns {import('./send-match.mjs').Target}
  */
-function matchTarget(target) {
+function matchTarget(target, cluster) {
   return {
+    cluster,
     network: target.network,
     asset: target.asset.symbol,
     to: target.to,

@@ -1,10 +1,11 @@
 import { formatAmount, parseAmount } from '../shared/amount.mjs';
 import { UsageError } from '../shared/errors.mjs';
-import { baseKeyPath, solanaKeyPath } from '../shared/paths.mjs';
+import { keyPath } from '../shared/paths.mjs';
 import { readKeyFile } from '../wallet/keys.mjs';
 
 /** @typedef {import('../net/adapter.mjs').ChainAdapter} ChainAdapter */
 /** @typedef {import('../net/adapter.mjs').Asset} Asset */
+/** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
 /** @typedef {{ solana: ChainAdapter, base: ChainAdapter }} Adapters */
 /** @typedef {'solana' | 'base'} Network */
 /**
@@ -23,7 +24,8 @@ import { readKeyFile } from '../wallet/keys.mjs';
  * an invalid address or amount are usage errors before any file or key is
  * touched (§11.2, §6.3).
  *
- * @param {{ network: string, asset: string, to: string, amount: string, adapters: Adapters }} input
+ * @param {{ cluster: Cluster, network: string, asset: string, to: string,
+ *   amount: string, adapters: Adapters }} input
  * @returns {Terms}
  */
 export function termsFor({ network, asset, to, amount, adapters }) {
@@ -45,12 +47,13 @@ export function termsFor({ network, asset, to, amount, adapters }) {
  * error naming the network and path, never the key material (§8.1).
  *
  * @param {string} home
+ * @param {Cluster} cluster
  * @param {string} network
  * @param {ChainAdapter} adapter
  * @returns {string}
  */
-export function readAddress(home, network, adapter) {
-  return adapter.addressOf(readKeyHex(home, network));
+export function readAddress(home, cluster, network, adapter) {
+  return adapter.addressOf(readKeyHex(home, cluster, network));
 }
 
 /**
@@ -59,11 +62,12 @@ export function readAddress(home, network, adapter) {
  * never included in an error.
  *
  * @param {string} home
+ * @param {Cluster} cluster
  * @param {string} network
  * @returns {string}
  */
-export function readKeyHex(home, network) {
-  const path = network === 'solana' ? solanaKeyPath(home) : baseKeyPath(home);
+export function readKeyHex(home, cluster, network) {
+  const path = keyPath(home, cluster, /** @type {Network} */ (network));
   try {
     return readKeyFile(path);
   } catch (error) {

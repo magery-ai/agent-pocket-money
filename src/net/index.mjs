@@ -1,29 +1,23 @@
 import { UsageError } from '../shared/errors.mjs';
-import * as base from './base.mjs';
-import * as solana from './solana.mjs';
+import { createBaseAdapter } from './base.mjs';
+import { createSolanaAdapter } from './solana.mjs';
 
 /** @typedef {import('./adapter.mjs').ChainAdapter} ChainAdapter */
+/** @typedef {import('./cluster.mjs').Cluster} Cluster */
 
 /**
- * The real adapters, keyed by the network names the CLI accepts. Later tasks
- * swap the stubs for full implementations without changing this map.
+ * The real adapters for one cluster, keyed by the network names the CLI
+ * accepts. Every call builds fresh adapters from that cluster's facts.
  *
- * @type {{ solana: ChainAdapter, base: ChainAdapter }}
+ * @param {unknown} cluster
+ * @returns {{ solana: ChainAdapter, base: ChainAdapter }}
  */
-export const defaultAdapters = { solana, base };
-
-/**
- * @param {string} network
- * @returns {ChainAdapter}
- */
-export function adapterFor(network) {
-  if (network === 'solana') return defaultAdapters.solana;
-  if (network === 'base') return defaultAdapters.base;
-  throw new UsageError(
-    'usage',
-    `usage: unknown network "${network}"; expected solana or base`,
-    { network },
-  );
+export function adaptersFor(cluster) {
+  const selected = /** @type {Cluster} */ (cluster);
+  return {
+    solana: createSolanaAdapter({ cluster: selected }),
+    base: createBaseAdapter({ cluster: selected }),
+  };
 }
 
 /**

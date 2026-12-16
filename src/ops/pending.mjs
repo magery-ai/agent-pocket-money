@@ -11,6 +11,7 @@ import {
 /**
  * @typedef {object} PendingView
  * @property {string} id
+ * @property {string} cluster
  * @property {string} network
  * @property {string} asset
  * @property {string} amount
@@ -65,6 +66,7 @@ function unlinkIfExpired(home, row, now) {
 function toView(row) {
   return {
     id: row.id,
+    cluster: row.cluster,
     network: row.network,
     asset: row.asset,
     amount: row.amount,

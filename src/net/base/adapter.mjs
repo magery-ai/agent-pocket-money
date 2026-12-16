@@ -1,5 +1,5 @@
 import { createPublicClient, http } from 'viem';
-import { baseSepolia } from 'viem/chains';
+import { DEFAULT_CLUSTER, factsFor } from '../cluster.mjs';
 import { accountFromKey, addressOf, normalizeAddress } from './keys.mjs';
 import { assets, network } from './assets.mjs';
 import { checkIntent } from './intent.mjs';
@@ -8,40 +8,57 @@ import { paymentCall, signPayment } from './tx.mjs';
 import { broadcastFailure } from './failures.mjs';
 
 /** @typedef {import('../adapter.mjs').ChainAdapter} ChainAdapter */
+/** @typedef {import('../cluster.mjs').Cluster} Cluster */
 /** @typedef {import('./client.mjs').BaseClient} BaseClient */
 
-/** The default Base Sepolia RPC endpoint (design §10.2). */
-export const DEFAULT_RPC_URL = 'https://sepolia.base.org';
-
-/** @type {BaseClient} */
-const defaultClient = /** @type {BaseClient} */ (
-  /** @type {unknown} */ (
-    createPublicClient({ chain: baseSepolia, transport: http(DEFAULT_RPC_URL) })
-  )
-);
+/**
+ * @param {string} url
+ * @param {import('viem').Chain} chain
+ * @returns {BaseClient}
+ */
+function defaultCreateClient(url, chain) {
+  return /** @type {BaseClient} */ (
+    /** @type {unknown} */ (createPublicClient({ chain, transport: http(url) }))
+  );
+}
 
 /**
  * Build an adapter over any object matching the viem client seam. The default
- * uses Base Sepolia; tests inject a fake so the suite stays offline.
+ * uses the cluster's RPC endpoint; tests inject a fake so the suite stays
+ * offline.
  *
- * @param {{ client?: BaseClient }} [options]
+ * @param {{ cluster?: Cluster, client?: BaseClient,
+ *   createClient?: (url: string, chain: import('viem').Chain) => BaseClient }} [options]
  * @returns {ChainAdapter}
  */
-export function createBaseAdapter({ client = defaultClient } = {}) {
+export function createBaseAdapter({
+  cluster = DEFAULT_CLUSTER,
+  client: injected,
+  createClient = defaultCreateClient,
+} = {}) {
+  const facts = factsFor(cluster);
+  const client = injected ?? createClient(facts.base.rpcUrl, facts.base.chain);
+  const { usdcAddress, chainId } = facts.base;
+
   return {
     network,
     assets,
     addressOf,
     normalizeAddress,
-    balanceOf: (addressText, asset) => balanceOf(client, addressText, asset),
-    estimateFee: (args) => estimateFee(client, args),
+    balanceOf: (addressText, asset) => balanceOf(client, addressText, asset, usdcAddress),
+    estimateFee: (args) => estimateFee(client, args, usdcAddress),
     statusOf: (hash) => statusOf(client, hash),
     preflight: (to, asset) => preflight(to, asset),
 
     async buildAndSign(args, keyHex) {
       const { asset, to, amount } = checkIntent(args);
       const account = accountFromKey(keyHex, 'key');
-      return signPayment(client, account, paymentCall(asset, to, amount));
+      return signPayment(
+        client,
+        account,
+        paymentCall(asset, to, amount, usdcAddress),
+        chainId,
+      );
     },
 
     async broadcast(raw) {

@@ -65,6 +65,8 @@ export function readRows(home) {
     try {
       const parsed = JSON.parse(line);
       validateRow(parsed);
+      const raw = /** @type {Record<string, unknown>} */ (parsed);
+      if (raw.type === 'signed' && raw.cluster === undefined) raw.cluster = 'testnet';
       rows.push(parsed);
     } catch {
       // A corrupt line can never crash or brick a read (§6.2).

@@ -21,6 +21,7 @@
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="#how-spending-works">How spending works</a> ·
+  <a href="#choosing-a-cluster">Choosing a cluster</a> ·
   <a href="#safety">Safety</a> ·
   <a href="#commands">Commands</a> ·
   <a href="#platforms">Platforms</a> ·
@@ -50,6 +51,7 @@ you:    Send 0.05 USDC to 0x71C9A4b1C37D1f3B2c1D0e9f8a7b6c5d4e3f4E21 on Base.
 
 agent:  approval required
         request:  01M9PXX2WRKSH7EV56HREYDRY5
+        cluster:  testnet
         network:  base (sepolia)
         asset:    USDC
         amount:   0.05
@@ -60,7 +62,9 @@ agent:  approval required
 you:    yes
 
 agent:  sent
+        cluster:  testnet
         hash:     0x9f2c4d6e8a1b3c5d7e9f0a2b4c6d8e1f3a5b7c9d0e2f4a6b8c1d3e5f7a9b0c2d
+        network:  base (sepolia)
         amount:   0.05 USDC
         outcome:  settled
 ```
@@ -78,6 +82,7 @@ In chat, `send` also prints a one-time code. The human repeats that code, and th
 ```text
 $ agent-pocket-money send --network base --asset USDC --to 0x71C9A4b1C37D1f3B2c1D0e9f8a7b6c5d4e3f4E21 --amount 0.02
 sent
+cluster: testnet
 hash:    0x4b8e1c9d7f2a60315c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b
 network: base (sepolia)
 asset:   USDC
@@ -89,6 +94,38 @@ outcome: settled
 Inside the limits the agent is free, and outside them nothing is signed. That is what makes it useful in a loop. It is also the mode where a mistake or a prompt injection costs money before anyone looks, so the limits and the small balance are the whole boundary.
 
 The mode is a field in `policy.json`. A new wallet is created in `confirm`.
+
+## Choosing a cluster
+
+A wallet runs on one cluster: `testnet` (the default) or `mainnet`. A cluster
+changes four things:
+
+- which RPC endpoint and USDC address are used;
+- which key file signs, under `keys/<cluster>/<network>.key`;
+- which limits apply: one shared limit block serves both clusters, with the
+  daily total counted per cluster;
+- what the CLI prints, including a `cluster:` line and `(devnet)` / `(sepolia)`
+  / `(mainnet)` network labels.
+
+Testnet moves worthless test funds from faucets; mainnet moves real money, with
+no backup and no recovery, and the limits are the only guard. Mainnet is
+opt-in per wallet: `agent-pocket-money create --cluster mainnet` prints a
+five-line warning and requires a human at the terminal to type `mainnet`;
+without a TTY it exits `2` and writes nothing.
+
+`--cluster` is accepted by `create`, `import`, `balance`, `receive`, `send`,
+`status`, `policy` and `history`; with no flag the policy's cluster wins. It can
+only downgrade: `--cluster testnet` is always allowed, while `--cluster mainnet`
+is refused unless the policy already says `mainnet` (except the typed
+`create --cluster mainnet` confirmation for a new wallet above). `create`
+refuses to change an existing policy's cluster — set `"cluster"` in the policy
+file and re-run, because the policy file records the decision.
+
+A 0.2.x wallet keeps its keys at `keys/solana.key` and `keys/base.key`. Testnet
+still reads those legacy paths when the cluster path is missing, and never moves
+them automatically. If you want the tidy layout, this migration is optional:
+`mkdir -p keys/testnet && mv keys/solana.key keys/testnet/solana.key` (and the
+same for base).
 
 ## Where do I start
 
@@ -110,19 +147,22 @@ agent-pocket-money create
 
 If the global install fails with `EACCES`, run `npm config set prefix ~/.npm-global` and retry — the package installs into your own home.
 
-Fund the new addresses from testnet faucets before the first send: SOL from
-https://faucet.solana.com, Base Sepolia ETH from
-https://www.alchemy.com/faucets/base-sepolia, USDC on both networks from
-https://faucet.circle.com. The wallet never funds itself.
+Fund the new addresses before the first send. `create` makes a `testnet` wallet
+by default: SOL from https://faucet.solana.com, Base Sepolia ETH from
+https://www.alchemy.com/faucets/base-sepolia, USDC on both test networks from
+https://faucet.circle.com. Mainnet is opt-in per wallet with
+`agent-pocket-money create --cluster mainnet` (see
+[Choosing a cluster](#choosing-a-cluster)); it moves real money and has no
+recovery. The wallet never funds itself.
 
 A human can paste this repository link into an agent and the agent does the
 rest. `agent-pocket-money install` copies only the skill (SKILL.md and its
 references/) into the agent's skills root, prints every path it wrote, and prints
 the next command to run.
-`agent-pocket-money create` prints both addresses and the policy path, then
-stops: the policy is closed until a human edits it. On first run the agent asks
-the human for the mode and the limits, then hands over the exact edit to open the
-policy.
+`agent-pocket-money create` prints both addresses, the cluster and the policy
+path, then stops: the policy is closed until a human edits it. On first run the
+agent asks the human for the cluster first (default and recommended: `testnet`),
+then the mode and the limits, and hands over the exact edit to open the policy.
 
 An agent does not remember the flags. It reads SKILL.md and follows it. The skill
 follows the agentskills.io spec, so an agent reads it natively.
@@ -134,7 +174,7 @@ For one-off commands, `npx` works without a global install and is the default
 before you install globally:
 
 ```sh
-npx -y @magery-ai/agent-pocket-money@0.2.2 balance
+npx -y @magery-ai/agent-pocket-money@0.3.0 balance
 ```
 
 Use the global install for `agent-pocket-money install` (it must write into the
@@ -185,7 +225,7 @@ Found a problem? Report it as described in [SECURITY.md](SECURITY.md).
 
 | Command | What it does |
 |---|---|
-| `agent-pocket-money create` | Create both keys, a closed `confirm` policy, and an empty ledger. |
+| `agent-pocket-money create` | Create both keys, a closed `confirm` policy, and an empty ledger. `--cluster mainnet` opts in with a typed terminal confirmation; `create` refuses to change an existing policy's cluster. |
 | `agent-pocket-money import` | Import one network's private key from a `0600` file; creates the closed policy and ledger if absent. |
 | `agent-pocket-money balance` | Show on-chain balances and today's remaining limits. |
 | `agent-pocket-money receive` | Show the receive address for `--network`. |
@@ -194,7 +234,7 @@ Found a problem? Report it as described in [SECURITY.md](SECURITY.md).
 | `agent-pocket-money cancel <id>` | Cancel one pending approval request; signs nothing. |
 | `agent-pocket-money pending` | List open approval requests. It never writes a live request; expired files are unlinked lazily, which is the only filesystem effect. |
 | `agent-pocket-money policy` | Show the policy path, mode, limits, remaining budget, and exact keys. |
-| `agent-pocket-money history` | Show ledger rows, oldest first; `--unresolved` shows only open `signed` rows. |
+| `agent-pocket-money history` | Show ledger rows from the active cluster, oldest first; `--all-clusters` shows both with a cluster column; `--unresolved` shows only open `signed` rows. |
 | `agent-pocket-money status <hash>` | Ask the chain about one transaction. Writes nothing. |
 | `agent-pocket-money install --agent <name>` | Copy the skill into an agent's skills root. |
 | `agent-pocket-money uninstall --agent <name>` | Remove only the files `agent-pocket-money install` wrote. |
@@ -221,7 +261,7 @@ human output stays the default.
 | `9` | Transaction reverted on chain |
 | `10` | Busy: another `agent-pocket-money` process holds the write lock; retry |
 | `11` | Approval required: show the human the request id and terms; nothing signed |
-| `12` | Approval request unusable: expired, unknown, used, or terms changed |
+| `12` | Approval request unusable: expired, unknown, used, terms changed, or from the other cluster |
 | `13` | Too many open approval requests (limit 10); clear one or wait for expiry |
 
 `11` and `12` were added instead of renumbering `0`–`10`, so an agent that

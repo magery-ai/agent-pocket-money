@@ -15,12 +15,15 @@ import {
   reBroadcastResult,
   tooManyRequests,
 } from './send-match.mjs';
+import { withResultCluster } from './send-result.mjs';
 import { handleBroadcastError } from './send-outcome.mjs';
 import { termsFor } from './send-terms.mjs';
 
 /** @typedef {import('../net/adapter.mjs').ChainAdapter} ChainAdapter */
+/** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
 /** @typedef {{ solana: ChainAdapter, base: ChainAdapter }} Adapters */
 /** @typedef {import('./send-match.mjs').ApprovalResult} ApprovalResult */
+/** @typedef {ApprovalResult & { cluster: Cluster }} RequestResult */
 
 /**
  * The confirm-mode request path (§11.2): validate terms and policy, resolve
@@ -28,14 +31,17 @@ import { termsFor } from './send-terms.mjs';
  * dedupe, bound and create exactly one pending request. It never signs.
  *
  * @param {{ home: string, network: string, asset: string, to: string, amount: string,
- *   adapters: Adapters, now?: Date }} args
- * @returns {Promise<ApprovalResult>}
+ *   adapters: Adapters, now?: Date, cluster: Cluster }} args
+ * @returns {Promise<RequestResult>}
  */
-export async function requestSend({ home, network, asset, to, amount, adapters, now = new Date() }) {
+export async function requestSend({
+  home, network, asset, to, amount, adapters, now = new Date(), cluster,
+}) {
   const policy = loadPolicy(home);
   if (policy.mode !== 'confirm') throw autoNotAvailable();
-  const target = termsFor({ network, asset, to, amount, adapters });
+  const target = termsFor({ cluster, network, asset, to, amount, adapters });
   const intent = {
+    cluster,
     network: target.network,
     asset: target.asset.symbol,
     to: target.to,
@@ -43,20 +49,20 @@ export async function requestSend({ home, network, asset, to, amount, adapters, 
   };
   const hash = intentHash(intent);
 
-  await resolve(home, adapters, now);
+  await resolve(home, adapters, now, cluster);
   const early = await withLock(home, async () => {
-    const row = findOpenMatch(readRows(home), matchTarget(target), now);
+    const row = findOpenMatch(readRows(home), matchTarget(target, cluster), now);
     if (row === null) return null;
-    return reBroadcast(home, row, adapters, now);
+    return reBroadcast(home, row, adapters, now, cluster);
   });
   if (early !== null) return early;
 
-  const { feeEstimate } = await estimateAndCheck({ home, policy, target, now });
+  const { feeEstimate } = await estimateAndCheck({ home, policy, target, now, cluster });
 
   return withLock(home, async () => {
-    const concurrent = findOpenMatch(readRows(home), matchTarget(target), now);
-    if (concurrent !== null) return reBroadcast(home, concurrent, adapters, now);
-    const existing = findPendingByIntentHash(home, hash, now);
+    const concurrent = findOpenMatch(readRows(home), matchTarget(target, cluster), now);
+    if (concurrent !== null) return reBroadcast(home, concurrent, adapters, now, cluster);
+    const existing = findPendingByIntentHash(home, hash, cluster, now);
     if (existing !== null) return pendingResult(existing);
     if (countOpen(home, now) >= REQUEST_CAP) throw tooManyRequests(home, now);
     const pending = createPending(home, {
@@ -81,25 +87,32 @@ export async function requestSend({ home, network, asset, to, amount, adapters, 
  * @param {import('../ledger/schema.mjs').SignedRow} row
  * @param {Adapters} adapters
  * @param {Date} now
+ * @param {Cluster} cluster
  * @returns {Promise<ApprovalResult>}
  */
-async function reBroadcast(home, row, adapters, now) {
+async function reBroadcast(home, row, adapters, now, cluster) {
   try {
     await adapters[row.network].broadcast(row.raw);
   } catch (error) {
-    handleBroadcastError({
-      home, row, now, requestId: null, mode: 'confirm', error, replay: true,
-    });
+    try {
+      handleBroadcastError({
+        home, row, now, requestId: null, mode: 'confirm', error, replay: true,
+      });
+    } catch (wrapped) {
+      throw withResultCluster(wrapped, cluster);
+    }
   }
   return reBroadcastResult(row);
 }
 
 /**
  * @param {import('./send-terms.mjs').Terms} target
+ * @param {Cluster} cluster
  * @returns {import('./send-match.mjs').Target}
  */
-function matchTarget(target) {
+function matchTarget(target, cluster) {
   return {
+    cluster,
     network: target.network,
     asset: target.asset.symbol,
     to: target.to,

@@ -1,8 +1,9 @@
-import { networkLabel, padAmount } from './format.mjs';
+import { clusterLabel, padAmount } from './format.mjs';
 
 /**
  * @typedef {object} ApproveView
  * @property {string} id
+ * @property {string} cluster
  * @property {string} network
  * @property {string} asset
  * @property {string} to
@@ -23,7 +24,8 @@ import { networkLabel, padAmount } from './format.mjs';
 export function renderApprovePrompt(view) {
   const lines = [
     `request: ${view.id}`,
-    `network: ${view.network} (${networkLabel(view.network)})`,
+    `cluster: ${view.cluster}`,
+    `network: ${view.network} (${clusterLabel(view.cluster, view.network)})`,
     `asset:   ${view.asset}`,
     `to:      ${view.to}`,
     `amount:  ${view.amount}`,

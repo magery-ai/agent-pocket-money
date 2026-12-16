@@ -1,25 +1,13 @@
 import { UsageError } from '../shared/errors.mjs';
+import { assertNetwork, validateStatusArgs } from './validate-status.mjs';
 
 /** @typedef {'solana' | 'base'} Network */
-/** @typedef {'network' | 'asset' | 'to' | 'amount' | 'request' | 'keyFile' | 'agent'} ValueKey */
-/**
- * @typedef {object} Flags
- * @property {boolean} help
- * @property {boolean} version
- * @property {boolean} debug
- * @property {boolean} json
- * @property {boolean} unresolved
- * @property {boolean} dryRun
- * @property {string | undefined} network
- * @property {string | undefined} asset
- * @property {string | undefined} to
- * @property {string | undefined} amount
- * @property {string | undefined} request
- * @property {string | undefined} keyFile
- * @property {string | undefined} agent
- */
+/** @typedef {import('./flags.mjs').ValueKey} ValueKey */
+/** @typedef {import('./flags.mjs').Flags} Flags */
 /** @typedef {{ command: string | null, positionals: string[], flags: Flags }} Parsed */
 /** @typedef {{ kind: 'plain', network: string, asset: string, to: string, amount: string, dryRun?: boolean } | { kind: 'request', id: string, network?: string }} SendArgs */
+
+export { assertNetwork, validateStatusArgs };
 
 /**
  * Plain send needs all four terms; `--request` takes its terms from the pending
@@ -94,45 +82,6 @@ export function validateImportArgs(parsed) {
     network: assertNetwork(/** @type {string} */ (parsed.flags.network)),
     keyFile: /** @type {string} */ (parsed.flags.keyFile),
   };
-}
-
-/**
- * A status hash is enough when the ledger already records its network; without
- * that record `--network` is required (Task 19 supplies `recordedNetwork`).
- *
- * @param {Parsed} parsed
- * @param {string | null | undefined} recordedNetwork
- * @returns {{ hash: string, network: Network }}
- */
-export function validateStatusArgs(parsed, recordedNetwork) {
-  if (parsed.positionals.length !== 1) {
-    throw new UsageError('usage', 'usage: status takes exactly one transaction hash', {
-      count: parsed.positionals.length,
-    });
-  }
-  const hash = /** @type {string} */ (parsed.positionals[0]);
-  if (parsed.flags.network !== undefined) {
-    return { hash, network: assertNetwork(parsed.flags.network) };
-  }
-  if (recordedNetwork === 'solana' || recordedNetwork === 'base') return { hash, network: recordedNetwork };
-  throw new UsageError(
-    'usage',
-    'usage: status needs --network when the hash is not in the ledger',
-    { hash },
-  );
-}
-
-/**
- * @param {string} network
- * @returns {Network}
- */
-export function assertNetwork(network) {
-  if (network === 'solana' || network === 'base') return network;
-  throw new UsageError(
-    'usage',
-    `usage: unknown network "${network}"; expected solana or base`,
-    { network },
-  );
 }
 
 /**

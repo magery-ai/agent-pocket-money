@@ -1,5 +1,9 @@
+import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+
+/** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
+/** @typedef {'solana' | 'base'} Network */
 
 const DIRECTORY_NAME = '.agent-pocket-money';
 
@@ -28,18 +32,37 @@ export function keysDir(home) {
 
 /**
  * @param {string} home
- * @returns {string} `$home/keys/solana.key`
+ * @param {Cluster} cluster
+ * @param {Network} network
+ * @returns {string} `$home/keys/<cluster>/<network>.key`
  */
-export function solanaKeyPath(home) {
-  return join(keysDir(home), 'solana.key');
+export function clusterKeyPath(home, cluster, network) {
+  return join(keysDir(home), cluster, `${network}.key`);
 }
 
 /**
  * @param {string} home
- * @returns {string} `$home/keys/base.key`
+ * @param {Network} network
+ * @returns {string} `$home/keys/<network>.key`
  */
-export function baseKeyPath(home) {
-  return join(keysDir(home), 'base.key');
+export function legacyKeyPath(home, network) {
+  return join(keysDir(home), `${network}.key`);
+}
+
+/**
+ * The one read resolver. Mainnet always reads its own cluster path; testnet
+ * falls back to the 0.2.x layout only when the cluster path is absent. It never
+ * writes, copies or chmods a legacy key.
+ *
+ * @param {string} home
+ * @param {Cluster} cluster
+ * @param {Network} network
+ * @returns {string}
+ */
+export function keyPath(home, cluster, network) {
+  const path = clusterKeyPath(home, cluster, network);
+  if (cluster === 'testnet' && !existsSync(path)) return legacyKeyPath(home, network);
+  return path;
 }
 
 /**

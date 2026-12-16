@@ -27,13 +27,14 @@ export async function confirmAmount({ row, prompt, policy, byAsset, openRows }) 
 
   const view = {
     id: row.id,
+    cluster: row.cluster,
     network: row.network,
     asset: row.asset,
     to: row.to,
     amount: row.amount,
     remainingToday: formatAmount(remaining, decimals),
     expiresAt: row.expiresAt,
-    notes: notesFor(openRows, row.network, row.asset, decimals),
+    notes: notesFor(openRows, row.cluster, row.network, row.asset, decimals),
   };
   const typed = (await ask(prompt, view)).trim();
   if (!matches(normalizeOrNull(typed, decimals), row.amount)) throw mismatch(row.id);
@@ -58,14 +59,15 @@ async function ask(prompt, view) {
  * they would only mislead.
  *
  * @param {SignedRow[]} openRows
+ * @param {string} cluster
  * @param {string} network
  * @param {string} asset
  * @param {number} decimals
  * @returns {string[]}
  */
-function notesFor(openRows, network, asset, decimals) {
+function notesFor(openRows, cluster, network, asset, decimals) {
   return openRows
-    .filter((row) => row.network === network && row.asset === asset)
+    .filter((row) => row.network === network && row.asset === asset && row.cluster === cluster)
     .map((row) => {
       const amount = formatAmount(parseAmount(row.amount, decimals), decimals);
       return `note: 1 unresolved send holds ${amount} of today's limit; run \`status ${row.hash}\``;

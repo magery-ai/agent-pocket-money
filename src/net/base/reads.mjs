@@ -2,7 +2,6 @@ import { ChainError } from '../../shared/errors.mjs';
 import { formatAmount } from '../../shared/amount.mjs';
 import {
   ETH_DECIMALS,
-  USDC_ADDRESS,
   USDC_DECIMALS,
   nativeAsset,
   network,
@@ -21,9 +20,10 @@ import { ERC20_ABI, paymentCall, readFees } from './tx.mjs';
  * @param {BaseClient} client
  * @param {string} addressText
  * @param {Asset} asset
+ * @param {string} usdcAddress
  * @returns {Promise<string>}
  */
-export async function balanceOf(client, addressText, asset) {
+export async function balanceOf(client, addressText, asset, usdcAddress) {
   const owner = normalizeAddress(addressText);
   const selected = selectAsset(asset);
 
@@ -40,7 +40,7 @@ export async function balanceOf(client, addressText, asset) {
   let value;
   try {
     value = await client.readContract({
-      address: USDC_ADDRESS,
+      address: /** @type {`0x${string}`} */ (usdcAddress),
       abi: ERC20_ABI,
       functionName: 'balanceOf',
       args: [owner],
@@ -63,11 +63,12 @@ export async function balanceOf(client, addressText, asset) {
  *
  * @param {BaseClient} client
  * @param {SendIntent} args
+ * @param {string} usdcAddress
  * @returns {Promise<{ amount: string, asset: Asset }>}
  */
-export async function estimateFee(client, args) {
+export async function estimateFee(client, args, usdcAddress) {
   const { asset, to, amount } = checkIntent(args);
-  const call = paymentCall(asset, to, amount);
+  const call = paymentCall(asset, to, amount, usdcAddress);
   const fees = await readFees(client);
 
   let gas;
