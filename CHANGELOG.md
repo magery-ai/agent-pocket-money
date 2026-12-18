@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - 2026-12-18
+
+### Changed
+
+- npm metadata: the keyword list now carries the buyer terms (x402, usdc,
+  stablecoins, agentic-commerce, crypto-wallet) alongside the existing ones; the
+  package description no longer says devnet-only and names the assets.
+- The skill frontmatter description, which ClawHub shows as the skill summary,
+  names the wallet, the assets and the testnet/mainnet choice. No behaviour
+  change.
+
 ## [0.3.0] - 2026-12-15
 
 ### Added

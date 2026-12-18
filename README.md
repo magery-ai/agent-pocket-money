@@ -174,7 +174,7 @@ For one-off commands, `npx` works without a global install and is the default
 before you install globally:
 
 ```sh
-npx -y @magery-ai/agent-pocket-money@0.3.0 balance
+npx -y @magery-ai/agent-pocket-money@0.3.1 balance
 ```
 
 Use the global install for `agent-pocket-money install` (it must write into the
