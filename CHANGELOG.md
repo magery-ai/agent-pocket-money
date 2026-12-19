@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.3] - 2026-12-19
+
+### Added
+
+- Skill icon for the ClawHub card: `skills/agent-pocket-money/assets/icon.png`,
+  declared in `skills/agent-pocket-money/agents/openai.yaml` (`icon_small`,
+  `icon_large`). `install --agent` still copies the same three files.
+
+### Changed
+
+- Pinned `npx` examples in README.md and SKILL.md move to 0.3.3. No behaviour
+  change.
+
 ## [0.3.2] - 2026-12-19
 
 ### Changed

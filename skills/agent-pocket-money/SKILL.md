@@ -30,7 +30,7 @@ Run this before anything else:
 
 ```sh
 node --version   # must be v22.18.0 or newer
-npx -y @magery-ai/agent-pocket-money@0.3.2 --version
+npx -y @magery-ai/agent-pocket-money@0.3.3 --version
 ```
 
 `npx` is the default way to run a command before a global install exists: it
@@ -43,7 +43,7 @@ honestly: this package executes code with the agent's filesystem and network
 privileges, so the approval is meaningful. Version pinning prevents drift between
 calls; it is not a trust decision about the publisher.
 
-Whether you run `npx -y @magery-ai/agent-pocket-money@0.3.2` or a global
+Whether you run `npx -y @magery-ai/agent-pocket-money@0.3.3` or a global
 `agent-pocket-money`, global flags go before the command, not after it:
 `--help` (usage, exit `0`) and `--debug <command> ...` (stack traces to stderr
 only, never key material or raw bytes). After the command these flags are
@@ -60,7 +60,7 @@ Only an old or missing Node is a stop.
 
 Removal is covered at the end of this document.
 
-`npx -y @magery-ai/agent-pocket-money@0.3.2 <command>` runs any command without
+`npx -y @magery-ai/agent-pocket-money@0.3.3 <command>` runs any command without
 a global install, including `create`. The global install is the steady path and
 the only one that can place the skill into an agent's skills root:
 

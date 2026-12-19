@@ -1,6 +1,6 @@
 {
   "name": "@magery-ai/agent-pocket-money",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Pocket money for an AI agent: a local, non-custodial wallet on Solana and Base, closed by default, with per-send and per-day limits and a one-time approval code in confirm mode. USDC, SOL, ETH. Testnet default, mainnet opt-in.",
   "type": "module",
   "bin": {
