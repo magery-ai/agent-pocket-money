@@ -38,6 +38,10 @@
 
 It holds a small balance by design; the limits are the control. Every limit is closed until you open it.
 
+## Paying for x402 APIs
+
+An x402 API answers `402 Payment Required` with a price. The [x402-buy and x402-sell skills](https://github.com/magery-ai/x402-buy-and-sell-skills) cover that loop: x402-buy pays per request on Base or Solana mainnet, x402-sell puts a USDC price on your own endpoint. They ship their own `~/.x402` wallet today; paying through this wallet is next on the list.
+
 ## How spending works
 
 Money leaves the wallet two ways. The wallet, the policy and the limits are the same in both. The only difference is whether a human is there when the signature happens.
@@ -292,6 +296,12 @@ If a global npm install fails with `EACCES` on a system Node, use a Node version
 manager such as nvm, or set a user-owned prefix with
 `npm config set prefix ~/.npm-global`. The installer never changes your system
 for you.
+
+## Demo
+
+One real send on Solana Devnet, 0.1 SOL, settled on chain: [transaction 4zeNe5Z1…Scog](https://explorer.solana.com/tx/4zeNe5Z1iZHZPG84e45jPedJNULKZ67k1jRFThMiBwCXF53AeMv7bxJdAyHte5r5ufUFQ4BeyiAEpXFoTKX7Scog?cluster=devnet)
+
+Devnet, so the SOL is free. The wallet was created with a closed policy, the limit was opened by hand, and the send signed only after the policy allowed it.
 
 ## Auditability
 
