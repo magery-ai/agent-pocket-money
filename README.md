@@ -20,6 +20,7 @@
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
+  <a href="#paying-for-x402-apis">Paying for x402 APIs</a> ·
   <a href="#how-spending-works">How spending works</a> ·
   <a href="#choosing-a-cluster">Choosing a cluster</a> ·
   <a href="#safety">Safety</a> ·
@@ -296,12 +297,6 @@ If a global npm install fails with `EACCES` on a system Node, use a Node version
 manager such as nvm, or set a user-owned prefix with
 `npm config set prefix ~/.npm-global`. The installer never changes your system
 for you.
-
-## Demo
-
-One real send on Solana Devnet, 0.1 SOL, settled on chain: [transaction 4zeNe5Z1…Scog](https://explorer.solana.com/tx/4zeNe5Z1iZHZPG84e45jPedJNULKZ67k1jRFThMiBwCXF53AeMv7bxJdAyHte5r5ufUFQ4BeyiAEpXFoTKX7Scog?cluster=devnet)
-
-Devnet, so the SOL is free. The wallet was created with a closed policy, the limit was opened by hand, and the send signed only after the policy allowed it.
 
 ## Auditability
 

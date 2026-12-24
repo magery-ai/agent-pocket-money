@@ -24,7 +24,7 @@
  * @property {(address: Address) => { send: () => Promise<{ value: { amount: string, decimals: number } }> }} getTokenAccountBalance
  * @property {(message: string) => { send: () => Promise<{ value: bigint | null }> }} getFeeForMessage
  * @property {(raw: string, config: { encoding: 'base64' }) => { send: () => Promise<string> }} sendTransaction
- * @property {(signatures: readonly string[]) => { send: () => Promise<{ value: readonly (SignatureStatus | null)[] }> }} getSignatureStatuses
+ * @property {(signatures: readonly string[], options?: { searchTransactionHistory?: boolean }) => { send: () => Promise<{ value: readonly (SignatureStatus | null)[] }> }} getSignatureStatuses
  */
 
 export {};

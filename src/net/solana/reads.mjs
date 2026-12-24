@@ -87,7 +87,7 @@ export async function estimateFee(rpc, args) {
 export async function statusOf(rpc, hash) {
   let statuses;
   try {
-    ({ value: statuses } = await rpc.getSignatureStatuses([hash]).send());
+    ({ value: statuses } = await rpc.getSignatureStatuses([hash], { searchTransactionHistory: true }).send());
   } catch (error) {
     throw chainFailure(error, 'getSignatureStatuses');
   }
