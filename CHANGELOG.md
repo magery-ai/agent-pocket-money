@@ -6,6 +6,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.4] - 2026-12-24
+
+### Fixed
+
+- **A settled Solana transaction no longer reads as `unknown`, and the 90-second
+  expiry no longer releases a reservation for it.** `statusOf` now calls
+  `getSignatureStatuses` with `{ searchTransactionHistory: true }`, so a
+  signature older than the recent cache still reports `finalized` instead of
+  `null`; `expired` is left for transactions that really never landed.
+- **`send` no longer reports `unknown` when the transaction is already settled.**
+  After broadcast it retries `statusOf` up to 3 times with a ~1s delay and
+  returns `settled` (or `failed`) as soon as the chain answers; only three
+  `unknown` answers in a row still exit `5`.
+
+### Changed
+
+- README: the "No silent retry" bullet no longer claims a `resolve` command;
+  it says the reserved row is resolved on the next write (`send`, `approve` or
+  `cancel`) or read with `status` (which writes nothing).
+- README: the x402 cross-link section (`Paying for x402 APIs`) moved into the
+  header nav; the tx-log Demo section was removed (a GIF demo replaces it).
+
+### Docs
+
+- New npm/skill pins at `0.3.4` in README and SKILL.md; the `send` outcome retry
+  and the `statusOf` history search are the only behaviour changes.
+
 ## [0.3.3] - 2026-12-19
 
 ### Added

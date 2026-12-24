@@ -3,6 +3,7 @@ import { fold } from '../ledger/fold.mjs';
 import { failedRow, settledRow } from '../ledger/schema.mjs';
 import { ChainError, Reverted, UnknownOutcome } from '../shared/errors.mjs';
 import { newUlid } from '../shared/id.mjs';
+import { sleep } from '../shared/sleep.mjs';
 import { resultFor } from './send-result.mjs';
 
 export { resultFor };
@@ -17,15 +18,23 @@ export { resultFor };
  * and ruling R27). Called under a caller-held state lock.
  *
  * @param {{ home: string, row: SignedRow, adapter: ChainAdapter, now: Date,
- *   requestId: string | null, mode: 'confirm' | 'auto' }} input
+ *   requestId: string | null, mode: 'confirm' | 'auto',
+ *   wait?: (ms: number) => Promise<void> }} input
  * @returns {Promise<SendResult>}
  */
-export async function broadcastOutcome({ home, row, adapter, now, requestId, mode }) {
-  let outcome;
-  try {
-    outcome = await adapter.statusOf(row.hash);
-  } catch {
-    outcome = 'unknown';
+export async function broadcastOutcome({
+  home, row, adapter, now, requestId, mode, wait = sleep,
+}) {
+  /** @type {Outcome} */
+  let outcome = 'unknown';
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      outcome = await adapter.statusOf(row.hash);
+    } catch {
+      outcome = 'unknown';
+    }
+    if (outcome === 'settled' || outcome === 'failed') break;
+    if (attempt < 2) await wait(1000);
   }
   if (outcome === 'settled') {
     appendRow(home, settledRow({

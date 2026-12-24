@@ -179,7 +179,7 @@ For one-off commands, `npx` works without a global install and is the default
 before you install globally:
 
 ```sh
-npx -y @magery-ai/agent-pocket-money@0.3.3 balance
+npx -y @magery-ai/agent-pocket-money@0.3.4 balance
 ```
 
 Use the global install for `agent-pocket-money install` (it must write into the
@@ -211,8 +211,9 @@ time.
   Nothing is signed before the approval exists.
 - **Signed before broadcast.** The signed row is durable in the ledger before
   the network sees it. Every retry re-broadcasts the identical bytes.
-- **No silent retry.** An unknown outcome is reported as unknown and resolved
-  explicitly.
+- **No silent retry.** An unknown outcome is reported as unknown; the reserved
+  row is resolved on the next write (`send`, `approve` or `cancel`), or read
+  with `status` (which writes nothing).
 - **No backup.** The key files are the only copy. Losing them loses the
   funds; `create` says so.
 
