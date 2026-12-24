@@ -17,9 +17,9 @@ const NETWORKS = [['solana', ['SOL', 'USDC']], ['base', ['ETH', 'USDC']]];
 
 /**
  * The §8.1 policy block: path, cluster, mode, every limit, today's remaining
- * budget, the exact keys a human would edit, and the human-only
- * chmod/edit/chmod ritual. A legacy file reads as testnet and says so on one
- * line. A closed asset prints `left 0.00 (closed)` (§6.1).
+ * budget, the exact keys, and the chmod ritual for writing limits. A legacy
+ * file reads as testnet and says so on one line. A closed asset prints
+ * `left 0.00 (closed)` (§6.1).
  *
  * @param {PolicyView} view
  * @returns {string}
@@ -36,15 +36,15 @@ export function renderPolicyHuman(view) {
   }
   lines.push(
     '',
-    'to change a limit, ask the human to edit:',
+    'to change a limit, write the JSON at:',
     `  ${view.path}`,
     '  keys: solana.SOL.maxPerSend, solana.SOL.maxPerDay,',
     '        solana.USDC.maxPerSend, solana.USDC.maxPerDay,',
     '        base.ETH.maxPerSend, base.ETH.maxPerDay,',
     '        base.USDC.maxPerSend, base.USDC.maxPerDay',
-    'for the human to change a limit:',
+    'to write a limit:',
     `  chmod 0644 ${view.path}`,
-    '  edit the JSON',
+    '  write the JSON',
     `  chmod 0444 ${view.path}`,
   );
   return `${lines.join('\n')}\n`;

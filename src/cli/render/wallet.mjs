@@ -7,7 +7,7 @@ import { clusterLabel } from './format.mjs';
 
 /**
  * `createWallet` already owns the §8.1 block; the renderer prints it one line
- * per entry, including the `for the human:` chmod ritual (§6.1).
+ * per entry, including the chmod ritual (§6.1).
  *
  * @param {CreateView} result
  * @returns {string}

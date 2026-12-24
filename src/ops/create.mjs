@@ -102,8 +102,8 @@ function refuseLegacy(home) {
 }
 
 /**
- * The §8.1 create block. `for the human:` labels the chmod ritual as the
- * human's next step; it is never an instruction to the agent.
+ * The §8.1 create block. `to set a limit:` labels the chmod ritual for the
+ * limits the agent writes when the human names them, not a manual step.
  *
  * @param {Cluster} cluster
  * @param {Addresses} addresses
@@ -116,13 +116,13 @@ function humanLines(cluster, addresses, path) {
     `solana (${clusterLabel(cluster, 'solana')}):  ${addresses.solana}`,
     `base   (${clusterLabel(cluster, 'base')}): ${addresses.base}`,
     `policy: ${path}`,
-    'mode:   confirm (closed until a human edits the policy)',
+    'mode:   confirm (closed until the limits are set)',
     '',
     'The key files are the only copy; copy them yourself, keeping mode 0600.',
     '',
-    'for the human:',
+    'to set a limit:',
     `  chmod 0644 ${path}`,
-    '  edit the JSON',
+    '  write the JSON',
     `  chmod 0444 ${path}`,
   ];
 }

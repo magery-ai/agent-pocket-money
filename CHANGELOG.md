@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.6] - 2026-12-24
+
+### Changed
+
+- **The `create` and `policy` hints now match the consent rule.** `create`
+  prints `mode:   confirm (closed until the limits are set)` and `to set a
+  limit:` / `chmod 0644` / `write the JSON` / `chmod 0444`; `policy` prints
+  `to change a limit, write the JSON at:` and `to write a limit:`. The old
+  `for the human:` wording is gone. Docs quotes updated. No behaviour, exit
+  code or policy format change.
+
 ## [0.3.5] - 2026-12-24
 
 ### Changed

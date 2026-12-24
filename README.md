@@ -165,9 +165,10 @@ rest. `agent-pocket-money install` copies only the skill (SKILL.md and its
 references/) into the agent's skills root, prints every path it wrote, and prints
 the next command to run.
 `agent-pocket-money create` prints both addresses, the cluster and the policy
-path, then stops: the policy is closed until a human edits it. On first run the
-agent asks the human for the cluster first (default and recommended: `testnet`),
-then the mode and the limits, and hands over the exact edit to open the policy.
+path, then stops while the limits are zero. On first run the agent asks the
+human for the cluster (default and recommended: `testnet`), the mode and the
+limits, then writes exactly those values into the policy and shows
+`agent-pocket-money policy`.
 
 An agent does not remember the flags. It reads SKILL.md and follows it. The skill
 follows the agentskills.io spec, so an agent reads it natively.
@@ -179,7 +180,7 @@ For one-off commands, `npx` works without a global install and is the default
 before you install globally:
 
 ```sh
-npx -y @magery-ai/agent-pocket-money@0.3.5 balance
+npx -y @magery-ai/agent-pocket-money@0.3.6 balance
 ```
 
 Use the global install for `agent-pocket-money install` (it must write into the
