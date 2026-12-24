@@ -179,7 +179,7 @@ For one-off commands, `npx` works without a global install and is the default
 before you install globally:
 
 ```sh
-npx -y @magery-ai/agent-pocket-money@0.3.4 balance
+npx -y @magery-ai/agent-pocket-money@0.3.5 balance
 ```
 
 Use the global install for `agent-pocket-money install` (it must write into the
@@ -201,10 +201,10 @@ time.
 
 ## Safety
 
-- **Closed by default.** Every limit is zero until a human edits the policy file.
-- **Read-only by design.** `policy.json` is `0444`: to change a limit, a human
-  runs `chmod 0644`, edits, then `chmod 0444`. No command rewrites a limit for
-  you.
+- **Closed by default.** Every limit is zero until the human sets a limit.
+- **Read-only by design.** `policy.json` is `0444` so nothing changes it by
+  accident, and no command rewrites a limit for you. An agent changes a limit
+  only when you state the value; `policy` shows the result.
 - **Deterministic guard.** `maxPerSend` and `maxPerDay`, per network and asset,
   in native units. No oracle, no USD value, no hidden rule.
 - **Approval in `confirm` mode.** One exact recipient and amount, one use.

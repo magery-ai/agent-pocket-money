@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.5] - 2026-12-24
+
+### Changed
+
+- **The agent writes the policy limits the human names in chat.** SKILL.md §4/§9
+  and the README Safety section now say: when the human states the limits (and
+  mode or cluster, if they change), the agent writes exactly those values into
+  `policy.json` (`chmod 0644`, write, `chmod 0444`) and shows
+  `agent-pocket-money policy`; it never raises a limit or changes mode/cluster on
+  its own initiative. The previous "the human does the edit" rule is removed.
+  Docs only; no code or CLI output change.
+
 ## [0.3.4] - 2026-12-24
 
 ### Fixed
