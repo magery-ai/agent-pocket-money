@@ -39,6 +39,12 @@
 
 It holds a small balance by design; the limits are the control. Every limit is closed until you open it.
 
+## Demo
+
+<img src="https://raw.githubusercontent.com/magery-ai/agent-pocket-money/main/assets/demo.gif" width="720" alt="Chat demo, readable 76-column capture: the agent installs agent-pocket-money, the human sets the limit in chat, and the first payment settles on devnet">
+
+The agent installs the wallet, the human sets the limit in chat, and the first payment settles on devnet.
+
 ## Paying for x402 APIs
 
 An x402 API answers `402 Payment Required` with a price. The [x402-buy and x402-sell skills](https://github.com/magery-ai/x402-buy-and-sell-skills) cover that loop: x402-buy pays per request on Base or Solana mainnet, x402-sell puts a USDC price on your own endpoint. They ship their own `~/.x402` wallet today; paying through this wallet is next on the list.
@@ -180,7 +186,7 @@ For one-off commands, `npx` works without a global install and is the default
 before you install globally:
 
 ```sh
-npx -y @magery-ai/agent-pocket-money@0.3.6 balance
+npx -y @magery-ai/agent-pocket-money@0.3.7 balance
 ```
 
 Use the global install for `agent-pocket-money install` (it must write into the

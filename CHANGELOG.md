@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.7] - 2026-12-25
+
+### Added
+
+- **A real chat demo in the README.** `assets/demo.gif` shows the agent
+  installing agent-pocket-money, the human setting the limit in chat, the agent
+  writing those limits into the policy, and the first payment settling on devnet:
+  a 1200x700, 10 fps, 33.0 s GIF captured from a real 0.3.6 run at 76 columns,
+  playing once. The `## Demo` section in README.md embeds it at 720 px.
+
+### Changed
+
+- The `npx` examples pin the new version.
+
 ## [0.3.6] - 2026-12-24
 
 ### Changed
