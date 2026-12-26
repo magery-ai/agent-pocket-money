@@ -20,6 +20,7 @@
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
+  <a href="#demo">Demo</a> ·
   <a href="#paying-for-x402-apis">Paying for x402 APIs</a> ·
   <a href="#how-spending-works">How spending works</a> ·
   <a href="#choosing-a-cluster">Choosing a cluster</a> ·
@@ -186,7 +187,7 @@ For one-off commands, `npx` works without a global install and is the default
 before you install globally:
 
 ```sh
-npx -y @magery-ai/agent-pocket-money@0.3.7 balance
+npx -y @magery-ai/agent-pocket-money@0.3.8 balance
 ```
 
 Use the global install for `agent-pocket-money install` (it must write into the

@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.8] - 2026-12-25
+
+### Changed
+
+- **The demo is linked from the skill and the README nav.** SKILL.md §1 now
+  points at the README demo
+  (`https://github.com/magery-ai/agent-pocket-money#demo`), so the ClawHub card,
+  which renders SKILL.md, shows where the demo is; the README nav row gained a
+  `Demo` link to `#demo`. The `npx` examples pin 0.3.8.
+
+- Pins: `skills/agent-pocket-money/SKILL.md` 3 occurrences and `README.md` 1
+  occurrence move from `@0.3.7` to `@0.3.8`.
+
 ## [0.3.7] - 2026-12-25
 
 ### Added
