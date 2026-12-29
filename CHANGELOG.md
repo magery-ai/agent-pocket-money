@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.11] - 2026-12-29
+
+### Changed
+
+- **The skill description names the install and uninstall commands.** A scanner
+  read "uninstall --agent" as an undocumented action inside a wallet skill; §1
+  and §13 now say the CLI copies this skill into an agent's skills root and
+  removes exactly the three files it wrote. The dry-run paragraph no longer
+  says "without asking": an open identical row is re-broadcast and exits `5`
+  because nothing new is signed.
+
 ## [0.3.10] - 2026-12-29
 
 ### Fixed
@@ -19,7 +30,7 @@ and this project adheres to
 - **`send --dry-run` answers the approval question.** The quote gains an
   `approval` line and JSON field: `every-payment` in `confirm`,
   `new-payee` for a first payment in `allowlist`, `none` otherwise.
-- **The request is credited to Hashnode**, not r/SideProject.
+- **The request is credited to Hashnode.**
 
 ### Build
 

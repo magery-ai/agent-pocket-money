@@ -1,6 +1,6 @@
 ---
 name: agent-pocket-money
-description: Pocket money for an AI agent. A local, non-custodial wallet on Solana and Base, closed by default, with per-send and per-day limits in native units. Confirm mode asks the human, auto spends inside the limits. USDC, SOL, ETH. Testnet default, mainnet opt-in.
+description: Pocket money for an AI agent. A local, non-custodial wallet on Solana and Base, closed by default, with per-send and per-day limits in native units. Confirm mode asks the human, auto spends inside the limits. The CLI also installs this skill into an agent's skills root and removes exactly what it wrote. USDC, SOL, ETH. Testnet default, mainnet opt-in.
 license: MIT
 metadata:
   openclaw:
@@ -25,6 +25,9 @@ and the policy file is the only gate.
   a code on the first payment to a new one; `auto` is opt-in and spends inside
   the limits with no per-payment approval.
 - Keys live in local files. There is no cloud, no custody, and no telemetry.
+- The CLI can install this skill into an agent's skills root (`install --agent`)
+  and remove exactly the three files it copied (`uninstall --agent`). Nothing
+  else on the machine is touched.
 - A real chat demo is in the README: https://github.com/magery-ai/agent-pocket-money#demo
 
 ## 2. Preflight
@@ -33,7 +36,7 @@ Run this before anything else:
 
 ```sh
 node --version   # must be v22.18.0 or newer
-npx -y @magery-ai/agent-pocket-money@0.3.10 --version
+npx -y @magery-ai/agent-pocket-money@0.3.11 --version
 ```
 
 `npx` is the default way to run a command before a global install exists: it
@@ -46,7 +49,7 @@ honestly: this package executes code with the agent's filesystem and network
 privileges, so the approval is meaningful. Version pinning prevents drift between
 calls; it is not a trust decision about the publisher.
 
-Whether you run `npx -y @magery-ai/agent-pocket-money@0.3.10` or a global
+Whether you run `npx -y @magery-ai/agent-pocket-money@0.3.11` or a global
 `agent-pocket-money`, global flags go before the command, not after it:
 `--help` (usage, exit `0`) and `--debug <command> ...` (stack traces to stderr
 only, never key material or raw bytes). After the command these flags are
@@ -63,7 +66,7 @@ Only an old or missing Node is a stop.
 
 Removal is covered at the end of this document.
 
-`npx -y @magery-ai/agent-pocket-money@0.3.10 <command>` runs any command without
+`npx -y @magery-ai/agent-pocket-money@0.3.11 <command>` runs any command without
 a global install, including `create`. The global install is the steady path and
 the only one that can place the skill into an agent's skills root:
 
@@ -78,10 +81,11 @@ install is steadier for repeat use, and `install --agent` always needs it
 because it must write into the skills root.
 
 `agent-pocket-money install` copies exactly three files into the agent's skills
-root: `SKILL.md`, `references/security.md` and `references/exit-codes.md`. All
-three are in this repository and are readable before installation. It prints
-every path it wrote, then prints the next command. It refuses an unknown agent
-name instead of guessing.
+root — this SKILL.md, references/security.md and references/exit-codes.md —
+and uninstall removes exactly those three, then removes the directory only if
+it is empty. All three are in this repository and are readable before
+installation. It prints every path it wrote, then prints the next command. It
+refuses an unknown agent name instead of guessing.
 
 Skill roots:
 
@@ -367,8 +371,9 @@ would send: yes
 `approval` is also a `--json` field, so a dry run answers "would this need a human"
 before anything is signed: `every-payment` in `confirm`, `new-payee` for the first
 payment to a payee the ledger does not know in `allowlist`, `none` when the next send
-signs inside the caps. It answers for a send that gets that far: a row already open on
-identical terms re-broadcasts whatever `approval` says, and exits `5` without asking.
+signs inside the caps. It answers for a send that gets that far: a row already
+open on identical terms is re-broadcast as it was and the call exits `5`; that
+branch signs nothing new, so there is no approval to request.
 
 In `confirm` mode:
 
@@ -702,5 +707,7 @@ Remove only what the installer wrote:
 agent-pocket-money uninstall --agent claude
 ```
 
-The code stays in the npm package, so the copied skill folder needs no
-`node_modules`.
+It removes exactly the three files `install` copied and then the directory,
+only if that directory is empty; any file you added keeps the directory and is
+never touched. The code stays in the npm package, so the copied skill folder
+needs no `node_modules`.
