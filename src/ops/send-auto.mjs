@@ -16,6 +16,7 @@ import { readKeyHex, termsFor } from './send-terms.mjs';
 /** @typedef {{ solana: ChainAdapter, base: ChainAdapter }} Adapters */
 /** @typedef {import('./send-sign.mjs').SendResult} SendResult */
 /** @typedef {import('./send-terms.mjs').Terms} Terms */
+/** @typedef {import('../policy/load.mjs').PolicyMode} PolicyMode */
 
 /** At most three open `signed` rows per network (design §7 invariant 11). */
 const OPEN_ROW_LIMIT = 3;
@@ -25,12 +26,16 @@ const OPEN_ROW_LIMIT = 3;
  * terms, an identical-open re-broadcast, guards, the open-rows bound, preflight,
  * signing, the durable append and the broadcast. Never creates a pending file.
  *
+ * The `mode` is the policy mode that authorized this send, so an `allowlist` send
+ * reports `allowlist` and not the `auto` path it is routed through. The guards keep
+ * reading the policy file inside the lock; only the label comes from the caller.
+ *
  * @param {{ home: string, network: string, asset: string, to: string, amount: string,
- *   adapters: Adapters, now?: Date, cluster: Cluster }} args
+ *   adapters: Adapters, now?: Date, cluster: Cluster, mode?: PolicyMode }} args
  * @returns {Promise<SendResult & { cluster: Cluster }>}
  */
 export async function autoSend({
-  home, network, asset, to, amount, adapters, now = new Date(), cluster,
+  home, network, asset, to, amount, adapters, now = new Date(), cluster, mode = 'auto',
 }) {
   return lockedWithCluster(home, cluster, async () => {
     await resolveLocked(home, adapters, now, cluster);
@@ -38,7 +43,7 @@ export async function autoSend({
     const open = findOpenMatch(readRows(home), matchTarget(target, cluster), now);
     if (open !== null) {
       const sent = await broadcastSignedRow({
-        home, row: open, adapters, now, requestId: null, mode: 'auto',
+        home, row: open, adapters, now, requestId: null, mode,
       });
       return { ...sent, cluster };
     }
@@ -64,7 +69,7 @@ export async function autoSend({
       fee: formatAmount(feeUnits, feeEstimate.asset.decimals),
       feeAsset: feeEstimate.asset,
     };
-    const sent = await signAndBroadcast({ home, intent, keyHex, adapters, now, mode: 'auto' });
+    const sent = await signAndBroadcast({ home, intent, keyHex, adapters, now, mode });
     return { ...sent, cluster };
   });
 }

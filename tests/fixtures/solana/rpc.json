@@ -1,0 +1,28 @@
+{
+  "blockhash": "DEQGiiqoMZ1K9GpBPNb4MhrPrbSPUifzToE77X2UHA6C",
+  "lastValidBlockHeight": "309000000",
+  "feeLamports": "5001",
+  "solLamports": "420000005",
+  "usdcAmount": "3200000",
+  "usdcDecimals": 6,
+  "signature": "3dnJFaSvRYjEAfFqvCsaFS35jbXPAv5Ec5KFMKWh1D9f",
+  "ata": {
+    "present": "H1AviagU5Y17z77v1F9qZPJ9kCbCsL4ewiZABNfGYoRs",
+    "absent": "7PjMarDEg48ezEmFD15ca3NbmgAZjEZvDVbWk24pdcez"
+  },
+  "signatureStatuses": {
+    "unknown-signature": null,
+    "reverted-signature": {
+      "confirmationStatus": "confirmed",
+      "confirmations": "1",
+      "err": { "InstructionError": [0, { "Custom": 1 }] },
+      "slot": "1"
+    },
+    "settled-signature": {
+      "confirmationStatus": "finalized",
+      "confirmations": null,
+      "err": null,
+      "slot": "2"
+    }
+  }
+}

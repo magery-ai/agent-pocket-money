@@ -1,0 +1,66 @@
+{
+  "paths": [
+    "package.json",
+    "package-lock.json",
+    "README.md",
+    "LICENSE",
+    "SECURITY.md",
+    "CHANGELOG.md",
+    "policy.example.json",
+    "bin/",
+    "src/",
+    "skills/",
+    "assets/",
+    "tests/",
+    "tsconfig.json",
+    ".github/workflows/release.yml",
+    ".github/workflows/ci.yml",
+    "scripts/check-size.mjs",
+    "scripts/check-package.mjs",
+    "scripts/check-install.mjs",
+    "scripts/publish-plan.mjs",
+    "scripts/publish-plan-safety.mjs",
+    "scripts/publish-manifest.json",
+    "scripts/publish.sh"
+  ],
+  "forbidden": [
+    "notes/",
+    "requests/",
+    ".superpowers/",
+    ".git/",
+    "AGENTS.md",
+    "publish.sh",
+    "keys/",
+    "*.key",
+    ".env*",
+    "pending/",
+    "**/policy.json",
+    "**/ledger.jsonl"
+  ],
+  "package": {
+    "files": [
+      "bin/",
+      "src/",
+      "skills/",
+      "README.md",
+      "LICENSE",
+      "SECURITY.md",
+      "CHANGELOG.md",
+      "policy.example.json"
+    ],
+    "forbidden": [
+      "tests/",
+      "scripts/",
+      ".github/",
+      "notes/",
+      "requests/",
+      ".superpowers/",
+      "AGENTS.md",
+      "publish.sh",
+      "keys/",
+      "*.key",
+      ".env*",
+      "pending/"
+    ]
+  }
+}

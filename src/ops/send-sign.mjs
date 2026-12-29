@@ -18,12 +18,13 @@ export { resultFor } from './send-outcome.mjs';
 /**
  * Sign, append the durable `signed` row, delete the pending file, broadcast,
  * then report the chain outcome (design §11.2 step 9 and §7 invariant 1).
- * Ledger-first: the row with `approvalId` is the only crash-recovery source.
+ * Ledger-first: the row with `approvalId` is the only crash-recovery source of
+ * whether the money moved; the policy file still supplies the mode label.
  * Called under a caller-held state lock; it never takes one itself.
  *
  * @param {{ home: string, intent: LogIntent, keyHex: string, adapters: Adapters,
  *   now: Date, approvalId?: string, pendingId?: string,
- *   mode?: 'confirm' | 'auto' }} input
+ *   mode?: 'confirm' | 'allowlist' | 'auto' }} input
  * @returns {Promise<SendResult>}
  */
 export async function signAndBroadcast({
@@ -59,7 +60,7 @@ export async function signAndBroadcast({
  * callers that pass a row read back from disk keep the default replay stance.
  *
  * @param {{ home: string, row: SignedRow, adapters: Adapters, now: Date,
- *   requestId: string | null, mode?: 'confirm' | 'auto', fresh?: boolean }} input
+ *   requestId: string | null, mode?: 'confirm' | 'allowlist' | 'auto', fresh?: boolean }} input
  * @returns {Promise<SendResult>}
  */
 export async function broadcastSignedRow({

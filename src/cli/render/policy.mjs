@@ -56,10 +56,11 @@ export function renderPolicyHuman(view) {
 
 /**
  * The §8.1 JSON shape keeps the canonical limit and remaining strings; no
- * presentation-only `closed` field is added.
+ * presentation-only `closed` field is added. `payees` joins it only when the view
+ * has one, i.e. in `allowlist` mode, so confirm and auto keep their keys.
  *
  * @param {PolicyView} view
- * @returns {{ mode: string, path: string, cluster: string, limits: Record<string, Record<string, AssetLimitStrings>>, remainingToday: Record<string, Record<string, string>> }}
+ * @returns {{ mode: string, path: string, cluster: string, limits: Record<string, Record<string, AssetLimitStrings>>, remainingToday: Record<string, Record<string, string>>, payees?: number }}
  */
 export function renderPolicyJson(view) {
   return {
@@ -68,6 +69,7 @@ export function renderPolicyJson(view) {
     cluster: view.cluster,
     limits: view.limits,
     remainingToday: view.remainingToday,
+    ...(view.payees === undefined ? {} : { payees: view.payees }),
   };
 }
 

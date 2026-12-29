@@ -3,7 +3,7 @@ import { resultObject } from './error.mjs';
 
 /**
  * @typedef {object} SendView
- * @property {'confirm' | 'auto'} mode
+ * @property {'confirm' | 'allowlist' | 'auto'} mode
  * @property {string} cluster
  * @property {string | null} requestId
  * @property {string | null} hash
@@ -22,22 +22,20 @@ import { resultObject } from './error.mjs';
  */
 
 /**
- * `confirm` prints the request id and terms, then the human's next command;
- * an already-approved request is a single sentence; a re-broadcast is the
- * auto-style sent block. Neither reads stdin (§8.1, R18).
+ * A request prints the request id, terms, and the human's next command; an
+ * already-approved request is a single sentence; a signed or re-broadcast send is
+ * the sent block. The branch is the result's shape, not the policy mode, because
+ * `allowlist` produces both kinds. Neither reads stdin (§8.1, R18).
  *
  * @param {SendView} result
  * @returns {string}
  */
 export function renderSendHuman(result) {
   if (result.hash !== null || result.status === 're-broadcast') return autoBlock(result);
-  if (result.mode === 'confirm') {
-    if (result.status === 'already-approved') {
-      return `already approved; run send --request ${result.requestId}\n`;
-    }
-    return confirmBlock(result);
+  if (result.status === 'already-approved') {
+    return `already approved; run send --request ${result.requestId}\n`;
   }
-  return autoBlock(result);
+  return confirmBlock(result);
 }
 
 /**

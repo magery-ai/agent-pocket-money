@@ -55,7 +55,7 @@ export async function requestSend({
   const early = await withLock(home, async () => {
     const row = findOpenMatch(readRows(home), matchTarget(target, cluster), now);
     if (row === null) return null;
-    return reBroadcast(home, row, adapters, now, cluster);
+    return reBroadcast(home, row, adapters, now, cluster, policy.mode);
   });
   if (early !== null) return early;
 
@@ -63,7 +63,9 @@ export async function requestSend({
 
   return withLock(home, async () => {
     const concurrent = findOpenMatch(readRows(home), matchTarget(target, cluster), now);
-    if (concurrent !== null) return reBroadcast(home, concurrent, adapters, now, cluster);
+    if (concurrent !== null) {
+      return reBroadcast(home, concurrent, adapters, now, cluster, policy.mode);
+    }
     const existing = findPendingByIntentHash(home, hash, cluster, now);
     if (existing !== null) return pendingResult(existing);
     if (countOpen(home, now) >= REQUEST_CAP) throw tooManyRequests(home, now);
@@ -90,21 +92,22 @@ export async function requestSend({
  * @param {Adapters} adapters
  * @param {Date} now
  * @param {Cluster} cluster
+ * @param {PolicyMode} mode
  * @returns {Promise<ApprovalResult>}
  */
-async function reBroadcast(home, row, adapters, now, cluster) {
+async function reBroadcast(home, row, adapters, now, cluster, mode) {
   try {
     await adapters[row.network].broadcast(row.raw);
   } catch (error) {
     try {
       handleBroadcastError({
-        home, row, now, requestId: null, mode: 'confirm', error, replay: true,
+        home, row, now, requestId: null, mode, error, replay: true,
       });
     } catch (wrapped) {
       throw withResultCluster(wrapped, cluster);
     }
   }
-  return reBroadcastResult(row);
+  return reBroadcastResult(row, mode);
 }
 
 /**

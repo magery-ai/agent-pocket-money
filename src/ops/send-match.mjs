@@ -7,10 +7,11 @@ import { TooManyRequests } from '../shared/errors.mjs';
 /** @typedef {import('../ledger/schema.mjs').SignedRow} SignedRow */
 /** @typedef {import('../ledger/pending.mjs').PendingRequest} PendingRequest */
 /** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
+/** @typedef {import('../policy/load.mjs').PolicyMode} PolicyMode */
 /** @typedef {{ cluster: Cluster, network: string, asset: string, to: string, units: bigint, decimals: number }} Target */
 /**
  * @typedef {object} ApprovalResult
- * @property {'confirm'} mode
+ * @property {PolicyMode} mode the policy mode the request was created under
  * @property {'new' | 'reused' | 'already-approved' | 're-broadcast'} status
  * @property {string | null} requestId
  * @property {string | null} hash
@@ -66,11 +67,12 @@ function sameIntent(row, target) {
  * and no expiry because nothing new was created (§11.2).
  *
  * @param {SignedRow} row
+ * @param {PolicyMode} [mode]
  * @returns {ApprovalResult}
  */
-export function reBroadcastResult(row) {
+export function reBroadcastResult(row, mode = 'confirm') {
   return {
-    mode: 'confirm',
+    mode,
     status: 're-broadcast',
     requestId: null,
     hash: row.hash,
@@ -88,6 +90,9 @@ export function reBroadcastResult(row) {
 /**
  * The terms come from the existing live file, which the intent hash already
  * proved identical to the incoming intent (§11.2 step 3a).
+ *
+ * The mode comes from the stored request, so an `allowlist` request keeps saying
+ * `allowlist` when it is reused or found already approved.
  *
  * @param {PendingRequest} pending
  * @returns {ApprovalResult}
@@ -111,7 +116,7 @@ export function createdResult(pending) {
  */
 function withStatus(pending, status) {
   return {
-    mode: 'confirm',
+    mode: pending.policyMode,
     status,
     requestId: pending.id,
     hash: null,

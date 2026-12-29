@@ -5,7 +5,7 @@ import { withLock } from '../ledger/lock.mjs';
 /** @typedef {'settled' | 'failed' | 'unknown'} Outcome */
 /**
  * @typedef {object} SendResult
- * @property {'confirm' | 'auto'} mode
+ * @property {'confirm' | 'allowlist' | 'auto'} mode the policy mode of the send
  * @property {string | null} requestId
  * @property {string} hash
  * @property {Outcome} outcome
@@ -23,7 +23,7 @@ import { withLock } from '../ledger/lock.mjs';
  * @param {SignedRow} row
  * @param {string | null} requestId
  * @param {Outcome} outcome
- * @param {'confirm' | 'auto'} [mode]
+ * @param {'confirm' | 'allowlist' | 'auto'} [mode]
  * @returns {SendResult}
  */
 export function resultFor(row, requestId, outcome, mode = 'confirm') {

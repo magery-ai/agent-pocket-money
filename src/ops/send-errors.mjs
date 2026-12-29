@@ -95,12 +95,17 @@ export function tooManyOpenRows(network, limit) {
   );
 }
 
-/** @param {SignedRow} row @param {string} id @returns {UnknownOutcome} */
-export function unknownConsumed(row, id) {
+/**
+ * @param {SignedRow} row
+ * @param {string} id
+ * @param {import('../policy/load.mjs').PolicyMode} mode
+ * @returns {UnknownOutcome}
+ */
+export function unknownConsumed(row, id, mode) {
   return new UnknownOutcome(
     'unknown-outcome',
     `unknown: transaction ${row.hash} has already been signed; `
       + `run: agent-pocket-money status ${row.hash}`,
-    { hash: row.hash, result: resultFor(row, id, 'unknown') },
+    { hash: row.hash, result: resultFor(row, id, 'unknown', mode) },
   );
 }

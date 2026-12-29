@@ -18,7 +18,7 @@ export { resultFor };
  * and ruling R27). Called under a caller-held state lock.
  *
  * @param {{ home: string, row: SignedRow, adapter: ChainAdapter, now: Date,
- *   requestId: string | null, mode: 'confirm' | 'auto',
+ *   requestId: string | null, mode: 'confirm' | 'allowlist' | 'auto',
  *   wait?: (ms: number) => Promise<void> }} input
  * @returns {Promise<SendResult>}
  */
@@ -64,7 +64,7 @@ export async function broadcastOutcome({
  * so it is always unknown, even when the adapter says definitive.
  *
  * @param {{ home: string, row: SignedRow, now: Date,
- *   requestId: string | null, mode: 'confirm' | 'auto', error: unknown,
+ *   requestId: string | null, mode: 'confirm' | 'allowlist' | 'auto', error: unknown,
  *   replay?: boolean }} input
  * @returns {never}
  */
@@ -107,7 +107,7 @@ function recordNodeRejection(home, row, now) {
  * @param {ChainError} error
  * @param {SignedRow} row
  * @param {string | null} requestId
- * @param {'confirm' | 'auto'} mode
+ * @param {'confirm' | 'allowlist' | 'auto'} mode
  * @returns {ChainError}
  */
 function attachRejection(error, row, requestId, mode) {
@@ -122,7 +122,7 @@ function attachRejection(error, row, requestId, mode) {
 /**
  * @param {SignedRow} row
  * @param {string | null} requestId
- * @param {'confirm' | 'auto'} mode
+ * @param {'confirm' | 'allowlist' | 'auto'} mode
  * @returns {UnknownOutcome}
  */
 function unknownOutcome(row, requestId, mode) {

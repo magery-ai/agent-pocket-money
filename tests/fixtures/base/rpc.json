@@ -1,0 +1,13 @@
+{
+  "ethBalanceWei": "420000000000000000",
+  "usdcBalance": "3200000",
+  "gasLimit": "21001",
+  "maxFeePerGas": "1000000001",
+  "maxPriorityFeePerGas": "100000000",
+  "nonce": 7,
+  "receipts": {
+    "settled": { "status": "success" },
+    "reverted": { "status": "reverted" },
+    "pending": { "status": "pending" }
+  }
+}

@@ -59,7 +59,9 @@ export async function executeSend({ home, id, network, adapters, now = new Date(
     await resolveLocked(home, adapters, now, cluster);
     const rows = readRows(home);
     if (consumed !== undefined) {
-      return replayConsumed({ home, row: consumed, rows, id, adapters, now, cluster });
+      return replayConsumed({
+        home, row: consumed, rows, id, adapters, now, cluster, mode: loadPolicy(home).mode,
+      });
     }
     const pending = /** @type {import('../ledger/pending.mjs').PendingRequest} */ (open);
     if (pending.approvedAt === undefined) throw notApproved(id);
@@ -100,7 +102,7 @@ export async function executeSend({ home, id, network, adapters, now = new Date(
       feeAsset: feeEstimate.asset,
     };
     const sent = await signAndBroadcast({
-      home, intent, keyHex, adapters, now, approvalId: id, pendingId: pending.id,
+      home, intent, keyHex, adapters, now, approvalId: id, pendingId: pending.id, mode: policy.mode,
     });
     return { ...sent, cluster };
   });

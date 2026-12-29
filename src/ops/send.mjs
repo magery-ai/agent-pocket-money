@@ -49,7 +49,7 @@ export async function send(args) {
   }
   const policy = loadPolicy(home);
   if (sendsOnItsOwn(policy.mode, { home, cluster, network, asset, to, amount, adapters })) {
-    return autoSend({ home, network, asset, to, amount, adapters, now, cluster });
+    return autoSend({ home, network, asset, to, amount, adapters, now, cluster, mode: policy.mode });
   }
   /** @type {ApprovalResult} */
   const result = await requestSend({ home, network, asset, to, amount, adapters, now, cluster });

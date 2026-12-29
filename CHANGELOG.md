@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.10] - 2026-12-29
+
+### Fixed
+
+- **`send --json` reports the policy mode in `allowlist` mode.** A send that
+  signs and the request created for a new payee both carry
+  `"mode":"allowlist"`; `confirm` and `auto` are unchanged. The human output
+  is unchanged.
+- **`policy --json` includes the payee count.** `payees` appears in
+  `allowlist` mode only, as it already did in the human block.
+- **`send --dry-run` answers the approval question.** The quote gains an
+  `approval` line and JSON field: `every-payment` in `confirm`,
+  `new-payee` for a first payment in `allowlist`, `none` otherwise.
+- **The request is credited to Hashnode**, not r/SideProject.
+
+### Build
+
+- The public mirror now ships `tests/`, `tsconfig.json`, `scripts/` and
+  `ci.yml`, so `npm test` and `npm run typecheck` run there; the publish
+  helpers work under a symlinked temp directory on macOS, and the secret scan
+  uses the gitleaks CLI instead of the licence-gated action.
+
 ## [0.3.9] - 2026-12-29
 
 ### Added
@@ -20,7 +42,7 @@ and this project adheres to
   mode. A payee enters the allowlist when the first payment is signed, even if
   its outcome stays open; a failed or expired resolution does not count, and the
   grant covers every asset on that cluster and network. Requested after a comment
-  on r/SideProject.
+  on Hashnode.
 
 ## [0.3.8] - 2026-12-25
 

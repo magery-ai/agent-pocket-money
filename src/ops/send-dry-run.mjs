@@ -1,5 +1,5 @@
 import { readRows } from '../ledger/append.mjs';
-import { fold, spentToday } from '../ledger/fold.mjs';
+import { fold, knownPayees, spentToday } from '../ledger/fold.mjs';
 import { loadPolicy } from '../policy/load.mjs';
 import { checkLimits } from '../policy/limits.mjs';
 import { policyPath } from '../shared/paths.mjs';
@@ -8,8 +8,15 @@ import { termsFor } from './send-terms.mjs';
 
 /** @typedef {import('../net/adapter.mjs').ChainAdapter} ChainAdapter */
 /** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
+/** @typedef {import('../policy/load.mjs').PolicyMode} PolicyMode */
 /** @typedef {{ solana: ChainAdapter, base: ChainAdapter }} Adapters */
 /**
+ * How the next real send with these terms would be approved. `every-payment` asks
+ * for a code every time, `new-payee` asks because this payee is not in the ledger
+ * yet, `none` signs inside the caps.
+ *
+ * @typedef {'every-payment' | 'new-payee' | 'none'} Approval
+ *
  * @typedef {object} DryRunQuote
  * @property {Cluster} cluster
  * @property {'solana'|'base'} network
@@ -18,6 +25,7 @@ import { termsFor } from './send-terms.mjs';
  * @property {string} amount
  * @property {string} fee
  * @property {'SOL'|'ETH'|'USDC'} feeAsset
+ * @property {Approval} approval
  * @property {{ ok: true }} guards
  */
 
@@ -41,7 +49,8 @@ export async function quoteSend({
 }) {
   const policy = loadPolicy(home);
   const target = termsFor({ cluster, network, asset, to, amount, adapters });
-  const { byAsset } = fold(readRows(home), now, cluster);
+  const rows = readRows(home);
+  const { byAsset } = fold(rows, now, cluster);
   checkLimits({
     policy,
     policyPath: policyPath(home),
@@ -60,6 +69,23 @@ export async function quoteSend({
     amount: target.amount,
     fee: feeEstimate.amount,
     feeAsset: feeEstimate.asset.symbol,
+    approval: approvalFor(policy.mode, rows, cluster, target),
     guards: { ok: true },
   };
+}
+
+/**
+ * The approval a real send would ask for, from the policy mode and the ledger
+ * only. It reads no key, takes no lock and writes nothing.
+ *
+ * @param {PolicyMode} mode
+ * @param {import('../ledger/schema.mjs').Row[]} rows
+ * @param {Cluster} cluster
+ * @param {import('./send-terms.mjs').Terms} target
+ * @returns {Approval}
+ */
+function approvalFor(mode, rows, cluster, target) {
+  if (mode === 'confirm') return 'every-payment';
+  if (mode === 'auto') return 'none';
+  return knownPayees(rows, cluster, target.network).has(target.to) ? 'none' : 'new-payee';
 }

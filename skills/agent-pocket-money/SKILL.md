@@ -33,7 +33,7 @@ Run this before anything else:
 
 ```sh
 node --version   # must be v22.18.0 or newer
-npx -y @magery-ai/agent-pocket-money@0.3.9 --version
+npx -y @magery-ai/agent-pocket-money@0.3.10 --version
 ```
 
 `npx` is the default way to run a command before a global install exists: it
@@ -46,7 +46,7 @@ honestly: this package executes code with the agent's filesystem and network
 privileges, so the approval is meaningful. Version pinning prevents drift between
 calls; it is not a trust decision about the publisher.
 
-Whether you run `npx -y @magery-ai/agent-pocket-money@0.3.9` or a global
+Whether you run `npx -y @magery-ai/agent-pocket-money@0.3.10` or a global
 `agent-pocket-money`, global flags go before the command, not after it:
 `--help` (usage, exit `0`) and `--debug <command> ...` (stack traces to stderr
 only, never key material or raw bytes). After the command these flags are
@@ -63,7 +63,7 @@ Only an old or missing Node is a stop.
 
 Removal is covered at the end of this document.
 
-`npx -y @magery-ai/agent-pocket-money@0.3.9 <command>` runs any command without
+`npx -y @magery-ai/agent-pocket-money@0.3.10 <command>` runs any command without
 a global install, including `create`. The global install is the steady path and
 the only one that can place the skill into an agent's skills root:
 
@@ -349,7 +349,26 @@ To quote without paying:
 agent-pocket-money send --dry-run --network solana --asset USDC --to 9yP... --amount 1.25
 ```
 
-It prints the terms, a real fee estimate and a guard verdict, and exits 0 (or the guard's code) without signing, writing the ledger, or creating a pending file.
+It prints the terms, a real fee estimate, whether a human would be asked, and a guard
+verdict, and exits 0 (or the guard's code) without signing, writing the ledger, or
+creating a pending file:
+
+```text
+cluster: testnet
+network: solana (devnet)
+asset:   USDC
+to:      9yP...
+amount:  1.25
+fee est: 0.000005 SOL (not counted against the limit)
+approval: would ask for approval (every payment)
+would send: yes
+```
+
+`approval` is also a `--json` field, so a dry run answers "would this need a human"
+before anything is signed: `every-payment` in `confirm`, `new-payee` for the first
+payment to a payee the ledger does not know in `allowlist`, `none` when the next send
+signs inside the caps. It answers for a send that gets that far: a row already open on
+identical terms re-broadcasts whatever `approval` says, and exits `5` without asking.
 
 In `confirm` mode:
 
@@ -547,11 +566,25 @@ which cluster it belongs to; settled, failed, or unknown.
 `pending` and `policy`. Field names are stable. Human output stays the default.
 The three shapes worth knowing:
 
-- `send` in `confirm` mode at exit `11`:
+- `send` that creates a request, at exit `11`:
   `{"mode":"confirm","requestId":"<id>","hash":null,"outcome":null,...}` — branch
   on `requestId`, never on `hash`.
-- `send` in `auto` mode: `{"hash":"...","outcome":"settled|failed|unknown",...}`.
+- `send` that signs: `{"hash":"...","outcome":"settled|failed|unknown",...}`.
 - `cancel`: `{"id":"...","cancelled":true,...}`.
+
+`mode` is the policy mode in all three modes, so an `allowlist` wallet reports
+`"mode":"allowlist"` both for a request it created for a new payee and for a send it
+signed on its own; `confirm` and `auto` report their own mode. A pending request carries
+the mode it was created under, and running it after the human edits the policy mode exits
+`12` rather than reporting two modes at once; a replay of a request that is already
+consumed reports the mode in the policy file now. `status <hash>` reads the ledger alone.
+Branch on `requestId`, `hash` and `outcome`, not on `mode`.
+
+`policy --json` carries `mode`, `path`, `cluster`, `limits` and `remainingToday`, plus
+`payees` in `allowlist` mode only: how many payees the ledger already knows on this
+cluster, counted across both networks. Trust itself is granted per cluster *and* network,
+so `payees: 2` does not mean two solana payees; the dry-run answer for the payee you are
+about to pay is the one to read.
 
 On failure with `--json`, stdout carries
 `{"error":{"code":N,"reason":"...","message":"...","detail":{...}}}` and the

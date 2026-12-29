@@ -18,9 +18,23 @@ export function renderDryRunHuman(quote) {
     `to:      ${quote.to}`,
     `amount:  ${quote.amount}`,
     `fee est: ${quote.fee} ${quote.feeAsset} (not counted against the limit)`,
+    approvalLine(quote.approval),
     'would send: yes',
     '',
   ].join('\n');
+}
+
+/**
+ * One line answering "would this ask a human?". It names the reason rather than
+ * the mode, because two modes share the answer `none`.
+ *
+ * @param {import('../../ops/send-dry-run.mjs').Approval} approval
+ * @returns {string}
+ */
+function approvalLine(approval) {
+  if (approval === 'none') return 'approval: would sign inside the caps';
+  const reason = approval === 'every-payment' ? 'every payment' : 'new payee';
+  return `approval: would ask for approval (${reason})`;
 }
 
 /**

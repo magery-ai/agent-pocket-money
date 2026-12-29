@@ -11,27 +11,28 @@ import { broadcastSignedRow } from './send-sign.mjs';
 /** @typedef {import('../ledger/schema.mjs').Row} Row */
 /** @typedef {import('../ledger/schema.mjs').SignedRow} SignedRow */
 /** @typedef {import('./send-sign.mjs').SendResult} SendResult */
+/** @typedef {import('../policy/load.mjs').PolicyMode} PolicyMode */
 
 /**
  * The crash-recovery path (§11.2 step 1). `resolveLocked` has already appended
  * any resolution row the chain now justifies, so the state here is current.
  *
  * @param {{ home: string, row: SignedRow, rows: Row[], id: string,
- *   adapters: Adapters, now: Date, cluster: Cluster }} input
+ *   adapters: Adapters, now: Date, cluster: Cluster, mode: PolicyMode }} input
  * @returns {Promise<SendResult & { cluster: Cluster }>}
  */
-export async function replayConsumed({ home, row, rows, id, adapters, now, cluster }) {
+export async function replayConsumed({ home, row, rows, id, adapters, now, cluster, mode }) {
   deletePending(home, id);
   const state = fold(rows, now, cluster).stateOf.get(row.id);
-  if (state === 'settled') return { ...resultFor(row, id, 'settled'), cluster };
+  if (state === 'settled') return { ...resultFor(row, id, 'settled', mode), cluster };
   if (state === 'failed') {
     throw new Reverted(
       'reverted',
       `reverted: transaction ${row.hash} failed on chain`,
-      { hash: row.hash, result: { ...resultFor(row, id, 'failed'), cluster } },
+      { hash: row.hash, result: { ...resultFor(row, id, 'failed', mode), cluster } },
     );
   }
-  if (state !== 'open') throw unknownConsumed(row, id);
-  const sent = await broadcastSignedRow({ home, row, adapters, now, requestId: id });
+  if (state !== 'open') throw unknownConsumed(row, id, mode);
+  const sent = await broadcastSignedRow({ home, row, adapters, now, requestId: id, mode });
   return { ...sent, cluster };
 }
