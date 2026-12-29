@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.9] - 2026-12-29
+
+### Added
+
+- **`allowlist` mode: pay new payees only after a code.** `mode` now takes
+  `confirm`, `allowlist` or `auto`. `allowlist` behaves like `auto`, but only for
+  payees already in the ledger for this cluster and network (a signed row that
+  is not failed or expired); a first payment to a new payee creates the same
+  single-use approval request and one-time code as `confirm` (exit `11`).
+  `confirm` stays the default; existing `confirm` and `auto` policy files keep
+  their behaviour. `policy` prints how many payees are known in `allowlist`
+  mode. A payee enters the allowlist when the first payment is signed, even if
+  its outcome stays open; a failed or expired resolution does not count, and the
+  grant covers every asset on that cluster and network. Requested after a comment
+  on r/SideProject.
+
 ## [0.3.8] - 2026-12-25
 
 ### Changed

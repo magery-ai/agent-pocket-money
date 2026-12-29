@@ -61,6 +61,38 @@ export function fold(rows, now, cluster) {
 }
 
 /**
+ * Payees this wallet has already sent to on one cluster and network: the `to` of
+ * every signed row that is not failed or expired, so an open row counts as well —
+ * the transaction was built and signed. Matching is on the canonical address as
+ * the ledger stores it; the caller canonicalizes the incoming `--to`. No day
+ * filter: the allowlist is the wallet's history, not today's spend. Pure; no I/O.
+ *
+ * @param {Row[]} rows
+ * @param {Cluster} cluster
+ * @param {string} network
+ * @returns {Set<string>}
+ */
+export function knownPayees(rows, cluster, network) {
+  /** @type {Map<string, SignedRow>} */
+  const signedById = new Map();
+  /** @type {Map<string, ResolutionRow>} */
+  const resolvedByRef = new Map();
+  for (const row of rows) {
+    if (row.type === 'signed') signedById.set(row.id, row);
+    else resolvedByRef.set(row.ref, row);
+  }
+  /** @type {Set<string>} */
+  const payees = new Set();
+  for (const row of signedById.values()) {
+    if (row.cluster !== cluster || row.network !== network) continue;
+    const state = resolvedByRef.get(row.id);
+    if (state !== undefined && state.type !== 'settled') continue;
+    payees.add(row.to);
+  }
+  return payees;
+}
+
+/**
  * Today's committed total for one network and asset: settled plus open. A key
  * absent from `byAsset` counts as zero.
  *

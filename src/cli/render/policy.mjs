@@ -10,6 +10,7 @@ import { isZero, padAmount, policyCell } from './format.mjs';
  * @property {string} mode
  * @property {Record<string, Record<string, AssetLimitStrings>>} limits
  * @property {Record<string, Record<string, string>>} remainingToday
+ * @property {number} [payees] known ledger payees, present in allowlist mode only
  */
 
 /** @type {Array<[string, string[]]>} */
@@ -33,6 +34,9 @@ export function renderPolicyHuman(view) {
   for (const [network, assets] of NETWORKS) {
     lines.push(network);
     for (const symbol of assets) lines.push(assetLine(view, network, symbol));
+  }
+  if (view.mode === 'allowlist' && view.payees !== undefined) {
+    lines.push('', `payees:  ${view.payees} known from the ledger; a new payee asks for a code`);
   }
   lines.push(
     '',

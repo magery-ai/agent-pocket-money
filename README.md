@@ -32,10 +32,16 @@
 
 ## What you get
 
+| Mode | Caps (`maxPerSend` / `maxPerDay`) | Human approval | Payee allowlist | When the agent pays |
+|---|---|---|---|---|
+| `confirm` (default) | yes | every payment (one-time code) | n/a | after you approve each payment |
+| `allowlist` | yes | first payment to a new payee (one-time code) | yes — payees already in the ledger | any known payee without asking; a new payee asks for a code |
+| `auto` | yes | no | no | any address, inside the caps |
+
+The allowlist is not a separate list to maintain: it is the `to` already in the ledger for this cluster and network. A payee counts once a payment to it is signed, so an open row — including an unknown outcome — already puts it on the allowlist, and it covers every asset on that cluster and network. A failed or expired send does not count. A new wallet starts in `confirm`; the caps are the same in all three modes.
+
 | What you want | How it happens |
 |---|---|
-| The agent spends on its own (`auto`) | A loop, unattended, inside `maxPerSend` / `maxPerDay` you set. No prompt, no confirmation. |
-| You approve each payment (`confirm`) | The agent quotes the terms and the real fee in chat, you say yes, it sends. The safe start. |
 | Nothing drains silently | Every send is signed only after the policy allows it, and the ledger records it before broadcast. |
 
 It holds a small balance by design; the limits are the control. Every limit is closed until you open it.
@@ -105,7 +111,8 @@ outcome: settled
 
 Inside the limits the agent is free, and outside them nothing is signed. That is what makes it useful in a loop. It is also the mode where a mistake or a prompt injection costs money before anyone looks, so the limits and the small balance are the whole boundary.
 
-The mode is a field in `policy.json`. A new wallet is created in `confirm`.
+The mode is a field in `policy.json`: `confirm`, `allowlist` or `auto`. A new
+wallet is created in `confirm`.
 
 ## Choosing a cluster
 
@@ -187,7 +194,7 @@ For one-off commands, `npx` works without a global install and is the default
 before you install globally:
 
 ```sh
-npx -y @magery-ai/agent-pocket-money@0.3.8 balance
+npx -y @magery-ai/agent-pocket-money@0.3.9 balance
 ```
 
 Use the global install for `agent-pocket-money install` (it must write into the
@@ -217,6 +224,12 @@ time.
   in native units. No oracle, no USD value, no hidden rule.
 - **Approval in `confirm` mode.** One exact recipient and amount, one use.
   Nothing is signed before the approval exists.
+- **Allowlist from history.** In `allowlist` mode the agent pays on its own only
+  to a payee the ledger already shows; the first payment to a new one still needs
+  the code. A payee becomes known once a payment to it is signed (not failed or
+  expired), even if the outcome stays open; the same payee is allowed for every
+  asset on that cluster and network. The side-by-side table is under
+  [What you get](#what-you-get).
 - **Signed before broadcast.** The signed row is durable in the ledger before
   the network sees it. Every retry re-broadcasts the identical bytes.
 - **No silent retry.** An unknown outcome is reported as unknown; the reserved

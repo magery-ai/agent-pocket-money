@@ -20,8 +20,10 @@ and the policy file is the only gate.
 - One wallet, two networks: Solana and Base. Testnet is the default; mainnet
   exists and is opt-in per wallet, and the choice is recorded in the policy
   file.
-- Two modes: `confirm` (the default) needs a human approval for every payment;
-  `auto` is opt-in and spends inside the limits with no per-payment approval.
+- Three modes: `confirm` (the default) needs a human approval for every payment;
+  `allowlist` pays on its own only to payees already in the ledger and asks for
+  a code on the first payment to a new one; `auto` is opt-in and spends inside
+  the limits with no per-payment approval.
 - Keys live in local files. There is no cloud, no custody, and no telemetry.
 - A real chat demo is in the README: https://github.com/magery-ai/agent-pocket-money#demo
 
@@ -31,7 +33,7 @@ Run this before anything else:
 
 ```sh
 node --version   # must be v22.18.0 or newer
-npx -y @magery-ai/agent-pocket-money@0.3.8 --version
+npx -y @magery-ai/agent-pocket-money@0.3.9 --version
 ```
 
 `npx` is the default way to run a command before a global install exists: it
@@ -44,7 +46,7 @@ honestly: this package executes code with the agent's filesystem and network
 privileges, so the approval is meaningful. Version pinning prevents drift between
 calls; it is not a trust decision about the publisher.
 
-Whether you run `npx -y @magery-ai/agent-pocket-money@0.3.8` or a global
+Whether you run `npx -y @magery-ai/agent-pocket-money@0.3.9` or a global
 `agent-pocket-money`, global flags go before the command, not after it:
 `--help` (usage, exit `0`) and `--debug <command> ...` (stack traces to stderr
 only, never key material or raw bytes). After the command these flags are
@@ -61,7 +63,7 @@ Only an old or missing Node is a stop.
 
 Removal is covered at the end of this document.
 
-`npx -y @magery-ai/agent-pocket-money@0.3.8 <command>` runs any command without
+`npx -y @magery-ai/agent-pocket-money@0.3.9 <command>` runs any command without
 a global install, including `create`. The global install is the steady path and
 the only one that can place the skill into an agent's skills root:
 
@@ -102,9 +104,9 @@ Ask the human these things, one at a time, in this order:
    the only guard. Then run `agent-pocket-money create --cluster mainnet` with
    the human at the terminal: it prints a five-line warning and requires them to
    type `mainnet`; without a TTY it exits `2` and writes nothing.
-2. **Mode:** `auto` (agent sends after the human confirms in chat) or `confirm`
-   (the human types each approval in a terminal). Recommend `auto` when the
-   human wants to approve in chat.
+2. **Mode:** `confirm` (a one-time code in chat for every payment), `allowlist`
+   (the code only for the first payment to a new payee) or `auto` (no code at
+   all; the limits are the control). Recommend `confirm`.
 3. **Limits:** a per-send limit and a per-day limit, per network and asset, in
    native units (e.g. 1 SOL, 1 USDC, 0.01 ETH). Keep them small. These numbers
    apply to whichever cluster the wallet is on, so if the wallet ever moves to
@@ -168,12 +170,13 @@ losing them loses the funds. Say this to the human.
 
 ## 5. Modes
 
-`agent-pocket-money policy` prints the active mode. There are two values and no
+`agent-pocket-money policy` prints the active mode. There are three values and no
 threshold:
 
 | Mode | Behaviour |
 |---|---|
 | `confirm` (default) | `agent-pocket-money send` creates a single-use approval request and exits `11`. Nothing is signed. It prints a one-time code; the human repeats that code in chat and you run `agent-pocket-money approve <id> --code <CODE>`, then you run `agent-pocket-money send --request <id>`. A terminal user can still run `agent-pocket-money approve <id>` and type the amount. |
+| `allowlist` (opt-in) | Like `auto`, but only to payees already in the ledger for this cluster and network (signed, not failed or expired). A first payment to a new payee creates a single-use approval request and exits `11`, exactly as in `confirm`: one-time code, `approve <id> --code <CODE>`, then `send --request <id>`. |
 | `auto` (opt-in, never the default) | `agent-pocket-money send` runs the guards, signs and broadcasts. No prompt, no TTY, no stdin. This mode spends without per-payment confirmation; it exists for bounded, repeated payments where the limits are the control. A human turns it on by editing the policy. |
 
 Rules:
@@ -182,12 +185,17 @@ Rules:
   file.
 - `auto` is a human's deliberate choice for a bounded use, recorded by editing
   the policy. Treat it as a decision already made, not as permission to widen it.
+- `allowlist` is derived from the ledger, not a hand-maintained list: never edit
+  the ledger to widen it.
+- A signed row makes the payee known even when its outcome stays open; a failed
+  or expired row does not. A known payee is known for every asset on that
+  cluster and network.
 - A mode change is not a workaround for a denial. If the mode or a limit stops
   you, tell the human and stop.
 - A request belongs to the cluster it was created on: `send --request` refuses if
   the wallet has since moved, and the human cancels the request and creates a
   fresh one.
-- `confirmAbove` is not supported. Do not invent a third mode.
+- `confirmAbove` is not supported. Do not invent a fourth mode.
 - In `confirm` mode, approval is a human act: the human either repeats the
   one-time code in chat, which you pass to
   `agent-pocket-money approve <id> --code <CODE>`, or types the amount in a
@@ -218,8 +226,8 @@ The policy is one JSON file at `$AGENT_POCKET_MONEY_HOME/policy.json`
   configuration error (exit `2`). A 0.2.x policy without `cluster` is read as
   `testnet` in memory and `policy` says `policy: legacy layout, read as testnet`;
   it is never rewritten automatically.
-- `mode` is required and wallet-wide: `confirm` or `auto`. Missing or invalid is
-  a configuration error (exit `2`). `create` writes `"confirm"`, which is why a
+- `mode` is required and wallet-wide: `confirm`, `allowlist` or `auto`. Missing
+  or invalid is a configuration error (exit `2`). `create` writes `"confirm"`, which is why a
   fresh wallet is in confirm mode; the file itself must always carry a value.
 - `maxPerSend` and `maxPerDay` are decimal strings in native units. No USD, no
   oracle, no conversion.

@@ -21,14 +21,16 @@ import { termsFor } from './send-terms.mjs';
 
 /** @typedef {import('../net/adapter.mjs').ChainAdapter} ChainAdapter */
 /** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
+/** @typedef {import('../policy/load.mjs').PolicyMode} PolicyMode */
 /** @typedef {{ solana: ChainAdapter, base: ChainAdapter }} Adapters */
 /** @typedef {import('./send-match.mjs').ApprovalResult} ApprovalResult */
 /** @typedef {ApprovalResult & { cluster: Cluster }} RequestResult */
 
 /**
- * The confirm-mode request path (§11.2): validate terms and policy, resolve
- * open rows, re-broadcast an identical open send, run the money guards, then
- * dedupe, bound and create exactly one pending request. It never signs.
+ * The request path behind `confirm` and `allowlist` (§11.2): validate terms and
+ * policy, resolve open rows, re-broadcast an identical open send, run the money
+ * guards, then dedupe, bound and create exactly one pending request. It never
+ * signs.
  *
  * @param {{ home: string, network: string, asset: string, to: string, amount: string,
  *   adapters: Adapters, now?: Date, cluster: Cluster }} args
@@ -38,7 +40,7 @@ export async function requestSend({
   home, network, asset, to, amount, adapters, now = new Date(), cluster,
 }) {
   const policy = loadPolicy(home);
-  if (policy.mode !== 'confirm') throw autoNotAvailable();
+  if (policy.mode !== 'confirm' && policy.mode !== 'allowlist') throw autoNotAvailable(policy.mode);
   const target = termsFor({ cluster, network, asset, to, amount, adapters });
   const intent = {
     cluster,
@@ -121,11 +123,11 @@ function matchTarget(target, cluster) {
   };
 }
 
-/** @returns {UsageError} */
-function autoNotAvailable() {
+/** @param {PolicyMode} mode @returns {UsageError} */
+function autoNotAvailable(mode) {
   return new UsageError(
     'usage',
-    'usage: auto mode sends directly; requestSend requires confirm mode',
-    { mode: 'auto' },
+    'usage: auto mode sends directly; requestSend requires confirm or allowlist mode',
+    { mode },
   );
 }

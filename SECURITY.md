@@ -50,7 +50,12 @@ unpublished document.
 1. **What the policy protects.** The policy guards against mistakes and prompt
    injection: a wrong amount, a wrong asset, a budget that is already spent, or
    an address that arrived in text. Every send is checked against `maxPerSend`
-   and `maxPerDay` before anything is signed.
+   and `maxPerDay` before anything is signed. The `allowlist` mode's payee list
+   is read from the ledger, which lives under the same user, so it is deterrence
+   like `0600` and `0444`, not a boundary. A payee enters the allowlist as soon as
+   a payment to it is signed, even if the outcome stays open (a failed or expired
+   resolution does not count), and the grant spans every asset on that cluster and
+   network — it is not per-asset or time-limited.
 2. **What it does not protect.** It does not protect against a same-user shell
    process. Such a process can read the key files, rewrite the policy, or run
    the CLI itself. The `0600` key mode and `0444` policy mode are deterrence,

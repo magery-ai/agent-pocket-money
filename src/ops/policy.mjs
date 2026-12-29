@@ -1,5 +1,5 @@
 import { readRows } from '../ledger/append.mjs';
-import { fold, spentToday } from '../ledger/fold.mjs';
+import { fold, knownPayees, spentToday } from '../ledger/fold.mjs';
 import { loadPolicy } from '../policy/load.mjs';
 import { formatAmount } from '../shared/amount.mjs';
 import { clusterKeyPath, keyPath, policyPath } from '../shared/paths.mjs';
@@ -9,9 +9,10 @@ import { keyExists } from '../wallet/keys.mjs';
 /** @typedef {{ solana: ChainAdapter, base: ChainAdapter }} Adapters */
 /** @typedef {'solana' | 'base'} Network */
 /** @typedef {import('../policy/load.mjs').AssetLimits} AssetLimits */
+/** @typedef {import('../policy/load.mjs').PolicyMode} PolicyMode */
 /** @typedef {{ maxPerSend: string, maxPerDay: string }} AssetLimitStrings */
 /** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
-/** @typedef {{ path: string, cluster: Cluster, legacyLayout: boolean, legacyKeys: string[], mode: 'confirm' | 'auto', limits: Record<Network, Record<string, AssetLimitStrings>>, remainingToday: Record<Network, Record<string, string>> }} PolicyView */
+/** @typedef {{ path: string, cluster: Cluster, legacyLayout: boolean, legacyKeys: string[], mode: PolicyMode, payees?: number, limits: Record<Network, Record<string, AssetLimitStrings>>, remainingToday: Record<Network, Record<string, string>> }} PolicyView */
 
 const NETWORKS = /** @type {Network[]} */ (['solana', 'base']);
 
@@ -25,7 +26,8 @@ const NETWORKS = /** @type {Network[]} */ (['solana', 'base']);
  */
 export function showPolicy({ home, adapters, now = new Date(), cluster }) {
   const policy = loadPolicy(home);
-  const { byAsset } = fold(readRows(home), now, cluster);
+  const rows = readRows(home);
+  const { byAsset } = fold(rows, now, cluster);
 
   /** @type {Record<Network, Record<string, AssetLimitStrings>>} */
   const limits = { solana: {}, base: {} };
@@ -56,6 +58,9 @@ export function showPolicy({ home, adapters, now = new Date(), cluster }) {
     mode: policy.mode,
     limits,
     remainingToday,
+    ...(policy.mode === 'allowlist'
+      ? { payees: knownPayees(rows, cluster, 'solana').size + knownPayees(rows, cluster, 'base').size }
+      : {}),
   };
 }
 

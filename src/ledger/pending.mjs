@@ -6,7 +6,7 @@ import { intentHash } from '../shared/json.mjs';
 import { pendingDir, pendingPath } from '../shared/paths.mjs';
 import { writePending } from './pending-write.mjs';
 
-/** @typedef {'solana' | 'base'} Network @typedef {'SOL' | 'ETH' | 'USDC'} Asset @typedef {'auto' | 'confirm'} PolicyMode */
+/** @typedef {'solana' | 'base'} Network @typedef {'SOL' | 'ETH' | 'USDC'} Asset @typedef {'allowlist' | 'auto' | 'confirm'} PolicyMode */
 /** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
 /** @typedef {{ v: 1, id: string, createdAt: string, expiresAt: string, cluster: Cluster, network: Network,
  * asset: Asset, to: string, amount: string, feeEstimate: string, feeAsset: Asset,
@@ -117,7 +117,7 @@ function assertPending(value, id) {
   if (value.cluster !== undefined && !isCluster(value.cluster)) throw unusable(id, 'cluster');
   if (!isNetwork(value.network) || !isAsset(value.asset) || !isAsset(value.feeAsset)) throw unusable(id, 'asset');
   if (!isText(value.to) || !isText(value.amount) || !isText(value.feeEstimate)) throw unusable(id, 'terms');
-  if (value.policyMode !== 'auto' && value.policyMode !== 'confirm') throw unusable(id, 'mode');
+  if (!isMode(value.policyMode)) throw unusable(id, 'mode');
   if (typeof value.intentHash !== 'string' || !HASH.test(value.intentHash)) throw unusable(id, 'hash');
   if (typeof value.code !== 'string' || !CODE.test(value.code)) throw unusable(id, 'code');
   if (value.approvedAt !== undefined && !isTime(value.approvedAt)) throw unusable(id, 'approvedAt');
@@ -129,6 +129,8 @@ function isRecord(value) { return typeof value === 'object' && value !== null &&
 function isNetwork(value) { return value === 'solana' || value === 'base'; }
 /** @param {unknown} value @returns {value is Asset} */
 function isAsset(value) { return value === 'SOL' || value === 'ETH' || value === 'USDC'; }
+/** @param {unknown} value @returns {value is PolicyMode} */
+function isMode(value) { return value === 'allowlist' || value === 'auto' || value === 'confirm'; }
 /** @param {unknown} value @returns {value is string} */
 function isText(value) { return typeof value === 'string' && value.length > 0; }
 /** @param {unknown} value @returns {value is string} */

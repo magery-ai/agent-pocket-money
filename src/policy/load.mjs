@@ -6,7 +6,7 @@ import { readClusterField } from './cluster-field.mjs';
 
 /** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
 /** @typedef {{ maxPerSend: bigint, maxPerDay: bigint }} AssetLimits */
-/** @typedef {'confirm' | 'auto'} PolicyMode */
+/** @typedef {'confirm' | 'allowlist' | 'auto'} PolicyMode */
 /** @typedef {{ cluster: Cluster, legacyLayout: boolean, mode: PolicyMode, solana: { SOL: AssetLimits, USDC: AssetLimits }, base: { ETH: AssetLimits, USDC: AssetLimits } }} Policy */
 
 /** Base-unit decimals per asset; USDC has the same scale on both networks. */
@@ -17,6 +17,8 @@ const DECIMALS = { SOL: 9, ETH: 18, USDC: 6 };
  * Read and validate `$home/policy.json`. The schema is closed by default: a
  * missing file, a missing asset or key, a non-decimal limit, or a missing or
  * invalid `mode` is a `UsageError` (exit 2), never a silent default (§6.1).
+ * The three modes are `confirm`, `allowlist` and `auto`; an existing file is
+ * never rewritten here, so a stored mode survives every command.
  *
  * @param {string} home
  * @returns {Policy}
@@ -62,10 +64,10 @@ function readDocument(path) {
 /** @param {Record<string, unknown>} data @param {string} path @returns {PolicyMode} */
 function readMode(data, path) {
   const mode = data.mode;
-  if (mode !== 'confirm' && mode !== 'auto') {
+  if (mode !== 'confirm' && mode !== 'allowlist' && mode !== 'auto') {
     throw new UsageError(
       'usage',
-      `usage: policy file ${path} field "mode" must be "confirm" or "auto"`,
+      `usage: policy file ${path} field "mode" must be "confirm", "allowlist" or "auto"`,
       { path, field: 'mode' },
     );
   }
