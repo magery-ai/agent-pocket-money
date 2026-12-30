@@ -8,6 +8,8 @@ Commands:
   create [--cluster]           Create both keys, a closed policy, and a ledger
   import --network <net> --key-file <path>
                                Import one network's key from a 0600 file
+  export --network <net> --out <path>
+                               Copy one key to a new 0600 file for the human
   balance [--network] [--json] Show balances and today's remaining limits
   receive --network <net>      Show the receive address
   send --network <net> --asset <asset> --to <address> --amount <amount> [--dry-run]
@@ -16,6 +18,8 @@ Commands:
   cancel <id> [--json]         Cancel a pending request; signs nothing
   pending [--json]             List open approval requests
   policy [--json]              Show the policy and remaining budget
+  revoke <address> [--network] [--json]
+                               Withdraw a payee from the allowlist
   history [--network] [--asset] [--unresolved] [--all-clusters] [--json]
                                Show ledger rows, oldest first
   status <hash> [--network] [--json]

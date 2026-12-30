@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import {
   expiredRow,
   failedRow,
+  revokedRow,
   settledRow,
   signedRow,
   validateRow,
@@ -188,4 +189,29 @@ test('readRows treats blank and malformed lines as inert', () => {
 
 test('readRows returns no rows for a missing ledger', () => {
   assert.deepEqual(readRows(tempHome()), []);
+});
+
+test('revokedRow makes a revoked resolution shaped exactly like an expired one', () => {
+  const fields = { ...resolutionFields(ID_D), reason: 'payee revoked by the human' };
+  assert.deepEqual(
+    revokedRow(fields),
+    {
+      v: 1,
+      id: ID_D,
+      type: 'revoked',
+      ts: '2026-12-12T00:01:00.000Z',
+      ref: ID_A,
+      reason: 'payee revoked by the human',
+    },
+  );
+  assert.doesNotThrow(() => validateRow(revokedRow(fields)));
+});
+
+test('a revoked row needs a reason, like an expired one', () => {
+  const row = revokedRow({ ...resolutionFields(ID_D), reason: 'manual' });
+  assert.doesNotThrow(() => validateRow(row));
+  assert.throws(() => validateRow({ ...row, reason: '' }), InternalError);
+  assert.throws(() => validateRow({ ...row, reason: 7 }), InternalError);
+  assert.throws(() => validateRow({ ...row, ref: 'nope' }), InternalError);
+  assert.throws(() => revokedRow({ ...resolutionFields(ID_D), reason: '' }), InternalError);
 });

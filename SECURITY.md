@@ -53,16 +53,29 @@ unpublished document.
    and `maxPerDay` before anything is signed. The `allowlist` mode's payee list
    is read from the ledger, which lives under the same user, so it is deterrence
    like `0600` and `0444`, not a boundary. A payee enters the allowlist as soon as
-   a payment to it is signed, even if the outcome stays open (a failed or expired
-   resolution does not count), and the grant spans every asset on that cluster and
-   network — it is not per-asset or time-limited.
+   a payment to it is signed, even if the outcome stays open (a failed, expired or
+   revoked resolution does not count), and the grant spans every asset on that
+   cluster and network — it is not per-asset or time-limited.
+   `agent-pocket-money revoke <address>` appends a `revoked` row for each open send to
+   that payee on the active cluster; a payee still settled in the ledger stays known,
+   and a revoke never reverses a transfer that already landed. A revoked row is not
+   looked at on chain again — the command prints each transaction hash so you can
+   check it yourself with `agent-pocket-money status <hash>`.
 2. **What it does not protect.** It does not protect against a same-user shell
    process. Such a process can read the key files, rewrite the policy, or run
    the CLI itself. The `0600` key mode and `0444` policy mode are deterrence,
    not a boundary; the small balance is the real control.
 3. **Keys.** Key files are `0600` and live under `$AGENT_POCKET_MONEY_HOME`
-   (`~/.agent-pocket-money` by default). There is no password, no backup, no
-   export and no recovery. Losing the key files loses the funds.
+   (`~/.agent-pocket-money` by default). There is no password, no seed phrase and
+   no recovery. Losing the key files loses the funds. `export --network <net>
+   --out <path>` copies one key to a `0600` file at a path you choose — it prints
+   a path and an address, never the key material, refuses a destination that
+   already exists (including a symlink) and refuses one inside the wallet
+   directory — including a keys directory that is a symlink elsewhere — and it never
+   changes or removes the source. It creates the parent directories it needs, at
+   `0700`. A relative `--out` is resolved against the current working directory. An exported key is a full
+   spending capability in a plaintext file: store it where the wallet is stored
+   and delete it when the copy is no longer needed.
 4. **The ledger.** `ledger.jsonl` holds signed, broadcastable transactions.
    Treat it as sensitive as a key file: `0600`, never committed, never shared,
    never printed raw.

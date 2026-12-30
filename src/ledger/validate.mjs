@@ -27,7 +27,8 @@ export function validateRow(row) {
   checkId(row.id, 'id');
   checkTs(row.ts, 'ts');
   if (row.type === 'signed') validateSigned(row);
-  else if (row.type === 'settled' || row.type === 'failed' || row.type === 'expired') {
+  else if (row.type === 'settled' || row.type === 'failed' || row.type === 'expired'
+    || row.type === 'revoked') {
     validateResolution(row);
   } else throw bad('type');
 }

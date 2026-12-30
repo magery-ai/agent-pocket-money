@@ -9,7 +9,9 @@ import { BOOLEAN_FLAGS, COMMAND_FLAGS, GLOBAL_FLAGS, VALUE_FLAGS } from './flags
 export {
   assertNetwork,
   validateImportArgs,
+  validateExportArgs,
   validateReceiveArgs,
+  validateRevokeArgs,
   validateSendArgs,
   validateStatusArgs,
 } from './validators.mjs';
@@ -19,7 +21,8 @@ function emptyFlags() {
   return {
     help: false, version: false, debug: false, json: false, unresolved: false, dryRun: false,
     allClusters: false, network: undefined, asset: undefined, to: undefined, amount: undefined,
-    request: undefined, keyFile: undefined, agent: undefined, code: undefined, cluster: undefined,
+    request: undefined, keyFile: undefined, out: undefined, agent: undefined, code: undefined,
+    cluster: undefined,
   };
 }
 

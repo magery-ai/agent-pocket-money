@@ -1,6 +1,6 @@
 import { fold } from '../ledger/fold.mjs';
 import { deletePending } from '../ledger/pending.mjs';
-import { Reverted } from '../shared/errors.mjs';
+import { Reverted, UsageError } from '../shared/errors.mjs';
 import { unknownConsumed } from './send-errors.mjs';
 import { resultFor } from './send-result.mjs';
 import { broadcastSignedRow } from './send-sign.mjs';
@@ -15,7 +15,8 @@ import { broadcastSignedRow } from './send-sign.mjs';
 
 /**
  * The crash-recovery path (§11.2 step 1). `resolveLocked` has already appended
- * any resolution row the chain now justifies, so the state here is current.
+ * any resolution row the chain now justifies, so the state here is current. A row
+ * the human revoked is never replayed: it exits 2 naming the revoke.
  *
  * @param {{ home: string, row: SignedRow, rows: Row[], id: string,
  *   adapters: Adapters, now: Date, cluster: Cluster, mode: PolicyMode }} input
@@ -30,6 +31,13 @@ export async function replayConsumed({ home, row, rows, id, adapters, now, clust
       'reverted',
       `reverted: transaction ${row.hash} failed on chain`,
       { hash: row.hash, result: { ...resultFor(row, id, 'failed', mode), cluster } },
+    );
+  }
+  if (state === 'revoked') {
+    throw new UsageError(
+      'usage',
+      `usage: request ${id} is revoked; ${row.to} is no longer an allowed payee; nothing was broadcast by this command`,
+      { id, hash: row.hash, to: row.to },
     );
   }
   if (state !== 'open') throw unknownConsumed(row, id, mode);

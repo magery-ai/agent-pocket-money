@@ -85,6 +85,49 @@ export function validateImportArgs(parsed) {
 }
 
 /**
+ * `export` needs both a network and a destination; the destination is a path, never
+ * key material, and the op refuses one that exists or sits inside the state home.
+ *
+ * @param {Parsed} parsed
+ * @returns {{ network: Network, out: string }}
+ */
+export function validateExportArgs(parsed) {
+  noPositionals(parsed, 'export');
+  const missing = (/** @type {const} */ (['network', 'out']))
+    .filter((key) => parsed.flags[key] === undefined);
+  if (missing.length > 0) {
+    throw new UsageError(
+      'usage',
+      `usage: export requires ${missing.map((key) => `--${key}`).join(', ')}`,
+      { missing },
+    );
+  }
+  return {
+    network: assertNetwork(/** @type {string} */ (parsed.flags.network)),
+    out: /** @type {string} */ (parsed.flags.out),
+  };
+}
+
+/**
+ * `revoke` takes exactly one positional address; `--network` is optional and, when
+ * present, limits the match to that network. The positional count is checked here
+ * rather than in `dispatch`, which is at its line ceiling and whose one-positional
+ * arm speaks of request ids.
+ *
+ * @param {Parsed} parsed
+ * @returns {{ address: string, network?: Network }}
+ */
+export function validateRevokeArgs(parsed) {
+  if (parsed.positionals.length !== 1) {
+    throw new UsageError('usage', 'usage: revoke takes exactly one address', {
+      count: parsed.positionals.length,
+    });
+  }
+  const network = parsed.flags.network === undefined ? undefined : assertNetwork(parsed.flags.network);
+  return { address: parsed.positionals[0], ...(network === undefined ? {} : { network }) };
+}
+
+/**
  * @param {Parsed} parsed
  * @param {string} command
  * @returns {void}

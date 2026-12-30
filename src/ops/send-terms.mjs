@@ -84,11 +84,13 @@ export function readKeyHex(home, cluster, network) {
 }
 
 /**
+ * The adapter for a `--network` value, or a usage error naming the accepted ones.
+ *
  * @param {string} network
  * @param {Adapters} adapters
  * @returns {ChainAdapter}
  */
-function adapterFor(network, adapters) {
+export function adapterFor(network, adapters) {
   if (network === 'solana' || network === 'base') return adapters[network];
   throw new UsageError(
     'usage',

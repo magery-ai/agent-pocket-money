@@ -8,7 +8,7 @@ import { exitCodeFor } from '../../src/cli/exit.mjs';
 import { appendRow, readRows } from '../../src/ledger/append.mjs';
 import { fold, spentToday } from '../../src/ledger/fold.mjs';
 import { approvePending, createPending } from '../../src/ledger/pending.mjs';
-import { signedRow } from '../../src/ledger/schema.mjs';
+import { revokedRow, signedRow } from '../../src/ledger/schema.mjs';
 import { executeSend } from '../../src/ops/send-execute.mjs';
 import {
   ApprovalUnusable,
@@ -998,4 +998,34 @@ test('dispatch send --request for an unusable id is 12 with an envelope or silen
   assert.equal('mode' in envelope, false);
   assert.equal('hash' in envelope, false);
   assert.ok(json.err().length > 0);
+});
+
+test('send --request refuses to replay a consumed row the human revoked', async () => {
+  const home = tempHome();
+  seedKeys(home);
+  writePolicy(home, OPEN_POLICY);
+  seedSigned(home, {
+    id: ROW_ID, approvalId: REQUEST_ID, hash: '0xexisting-hash', raw: 'existing-raw',
+  });
+  appendRow(home, revokedRow({
+    id: '01ARZ3NDEKTSV4RRFFQ69G5FAX',
+    ts: `${DAY}T12:05:00.000Z`,
+    ref: ROW_ID,
+    reason: 'payee revoked by the human',
+  }));
+  const adapters = fakeAdapters();
+  const before = readFileSync(ledgerPath(home));
+  const io = captureIo();
+
+  const code = await dispatch(['send', '--request', REQUEST_ID], {
+    home, adapters, now: NOW, ...io.sinks,
+  });
+
+  assert.equal(code, 2);
+  assert.equal(io.out(), '');
+  assert.match(io.err(), new RegExp(`usage: request ${REQUEST_ID} is revoked`));
+  assert.deepEqual(readFileSync(ledgerPath(home)), before);
+  assert.equal(adapters.base.calls.broadcast, 0);
+  assert.equal(adapters.base.calls.buildAndSign, 0);
+  assert.equal(adapters.base.calls.statusOf, 0);
 });

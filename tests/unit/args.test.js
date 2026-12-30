@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {
   parseArgs,
   validateImportArgs,
+  validateExportArgs,
   validateReceiveArgs,
+  validateRevokeArgs,
   validateSendArgs,
   validateStatusArgs,
 } from '../../src/cli/args.mjs';
@@ -235,4 +237,45 @@ test('--cluster requires a cluster value and --all-clusters is history-only', ()
   for (const command of ['create', 'import', 'balance', 'receive', 'send', 'status', 'policy', 'approve', 'cancel', 'pending', 'install', 'uninstall']) {
     assertUsage(() => parseArgs([command, '--all-clusters']));
   }
+});
+
+test('revoke takes exactly one address and an optional --network', () => {
+  assert.deepEqual(validateRevokeArgs(parseArgs(['revoke', '0xabc'])), { address: '0xabc' });
+  assert.deepEqual(
+    validateRevokeArgs(parseArgs(['revoke', '0xabc', '--network', 'base'])),
+    { address: '0xabc', network: 'base' },
+  );
+  assertUsage(() => validateRevokeArgs(parseArgs(['revoke'])));
+  assertUsage(() => validateRevokeArgs(parseArgs(['revoke', '0xabc', '0xdef'])));
+  assertUsage(() => validateRevokeArgs(parseArgs(['revoke', '0xabc', '--network', 'polygon'])));
+});
+
+test('parseArgs allows --json, --network and --cluster for revoke and nothing else', () => {
+  const parsed = parseArgs(['revoke', '0xabc', '--json', '--cluster', 'testnet']);
+  assert.equal(parsed.command, 'revoke');
+  assert.deepEqual(parsed.positionals, ['0xabc']);
+  assert.equal(parsed.flags.json, true);
+  assert.equal(parsed.flags.cluster, 'testnet');
+  assert.throws(() => parseArgs(['revoke', '0xabc', '--code', 'ABC123']), UsageError);
+  assert.throws(() => parseArgs(['revoke', '0xabc', '--amount', '1']), UsageError);
+});
+
+test('export requires --network and --out and takes no positionals', () => {
+  assert.deepEqual(
+    validateExportArgs(parseArgs(['export', '--network', 'base', '--out', './copy.key'])),
+    { network: 'base', out: './copy.key' },
+  );
+  assertUsage(() => validateExportArgs(parseArgs(['export', '--network', 'base'])));
+  assertUsage(() => validateExportArgs(parseArgs(['export', '--out', './copy.key'])));
+  assertUsage(() => validateExportArgs(parseArgs(['export', '--network', 'polygon', '--out', './k'])));
+  assertUsage(() => validateExportArgs(parseArgs(['export', 'x', '--network', 'base', '--out', './k'])));
+});
+
+test('parseArgs gives --out a value and knows no --force for export', () => {
+  const parsed = parseArgs(['export', '--network', 'solana', '--out', '/tmp/k.key', '--json']);
+  assert.equal(parsed.command, 'export');
+  assert.equal(parsed.flags.out, '/tmp/k.key');
+  assert.equal(parsed.flags.json, true);
+  assert.throws(() => parseArgs(['export', '--network', 'base', '--out', './k', '--force']), UsageError);
+  assert.throws(() => parseArgs(['export', '--network', 'base', '--out']), UsageError);
 });

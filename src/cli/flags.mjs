@@ -1,5 +1,5 @@
-/** @typedef {'create' | 'import' | 'balance' | 'receive' | 'send' | 'approve' | 'cancel' | 'pending' | 'policy' | 'history' | 'status' | 'install' | 'uninstall'} Command */
-/** @typedef {'network' | 'asset' | 'to' | 'amount' | 'request' | 'keyFile' | 'agent' | 'code' | 'cluster'} ValueKey */
+/** @typedef {'create' | 'import' | 'export' | 'balance' | 'receive' | 'send' | 'approve' | 'cancel' | 'pending' | 'policy' | 'revoke' | 'history' | 'status' | 'install' | 'uninstall'} Command */
+/** @typedef {'network' | 'asset' | 'to' | 'amount' | 'request' | 'keyFile' | 'out' | 'agent' | 'code' | 'cluster'} ValueKey */
 /**
  * @typedef {object} Flags
  * @property {boolean} help
@@ -14,6 +14,7 @@
  * @property {string | undefined} amount
  * @property {string | undefined} request
  * @property {string | undefined} keyFile
+ * @property {string | undefined} out
  * @property {string | undefined} agent
  * @property {string | undefined} code
  * @property {string | undefined} cluster
@@ -29,7 +30,7 @@ export const GLOBAL_FLAGS = {
 /** @type {Record<string, ValueKey>} */
 export const VALUE_FLAGS = {
   '--network': 'network', '--asset': 'asset', '--to': 'to', '--amount': 'amount',
-  '--request': 'request', '--key-file': 'keyFile', '--agent': 'agent', '--code': 'code',
+  '--request': 'request', '--key-file': 'keyFile', '--out': 'out', '--agent': 'agent', '--code': 'code',
   '--cluster': 'cluster',
 };
 
@@ -44,6 +45,7 @@ export const BOOLEAN_FLAGS = {
 export const COMMAND_FLAGS = {
   create: ['--cluster'],
   import: ['--network', '--key-file', '--cluster'],
+  export: ['--network', '--out', '--json', '--cluster'],
   balance: ['--network', '--json', '--cluster'],
   receive: ['--network', '--cluster'],
   send: ['--network', '--asset', '--to', '--amount', '--request', '--dry-run', '--json', '--cluster'],
@@ -51,6 +53,7 @@ export const COMMAND_FLAGS = {
   cancel: ['--json'],
   pending: ['--json'],
   policy: ['--json', '--cluster'],
+  revoke: ['--network', '--json', '--cluster'],
   history: ['--network', '--asset', '--unresolved', '--json', '--cluster', '--all-clusters'],
   status: ['--network', '--json', '--cluster'],
   install: ['--agent'],

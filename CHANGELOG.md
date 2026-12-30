@@ -6,6 +6,55 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.12] - 2026-12-30
+
+### Added
+
+- **`revoke <address>` takes a payee out of the `allowlist`.** In `allowlist` mode
+  trust comes from the ledger, and an `open` row keeps a payee known forever: an
+  unknown outcome, or a Base transaction stuck on a borrowed nonce, is enough.
+  `revoke` appends one `revoked` resolution row per open signed row for that
+  canonical address on the active cluster, under the same state lock, so
+  `knownPayees` drops the payee and the next payment asks for a code again. Rows
+  that already settled, failed or expired are left exactly as they are: the ledger
+  is append-only and its history is evidence. Nothing is signed or broadcast, and no
+  money comes back. With no matching open row it exits `2` and appends nothing.
+  `--network` narrows the match to one chain's address form; without it the address is
+  canonicalized on whichever chain accepts it, and a form neither accepts is a usage
+  error naming both. `--json` prints `{cluster, network, to, revoked, ids}`. A revoked
+  row leaves the open set, so it releases that send's reservation against `maxPerDay`
+  and stops counting toward the three open rows, and the human output keeps the
+  transaction hash, because the tool never asks the chain about that row again.
+- **`export --network <net> --out <path>` copies one key to a new `0600` file.** A
+  wallet had no way to leave the machine except reading the key file directly, which
+  puts the private key in an agent's context. `export` copies it with the same atomic
+  writer `create` and `import` use, prints only the destination path and the derived
+  address, and never returns or logs the hex. An `--out` that already exists is
+  refused, symlink included, and an `--out` inside the state home or inside the
+  wallet's keys directory is refused even when that directory is a symlink elsewhere;
+  a destination that cannot be written is a usage error naming the path. There is no
+  `--force`, and missing parent directories of `--out` are created at `0700`. The source
+  is not modified, chmodded or deleted. A 0.2.x legacy testnet key exports from where it
+  lives. It is a copy, not a backup system: there
+  is still no seed phrase, no recovery, and the policy and ledger are not exported.
+
+### Changed
+
+- **`revoked` is a ledger resolution type.** `validateRow` accepts a `resolution`
+  row of type `revoked` with the same fields as `expired`, `ref` and `reason`, and no
+  chain fields — unlike `settled`, which carries a `hash`, or `failed`, which carries
+  an `error`; `fold` resolves the row it refers to and drops it from the open set, and
+  `knownPayees` treats a revoked payee as unknown again. No existing row shape
+  changed, and nothing written by an earlier version reads differently.
+- **The docs name both commands where they denied them.** `SECURITY.md` item 3 said
+  "no password, no backup, no export and no recovery", and the skill's §4 and §11
+  and the README's "No backup" bullet said there is no backup command; those lines
+  now describe what `export` does and what it does not do. `allowlist` wording in
+  the skill, the README and `SECURITY.md` includes a revoked row alongside failed
+  and expired ones. `--help`, the skill's §7 and the README's Commands table list
+  `export` after `import` and `revoke` after `policy`, in the order the commands
+  appear in `--help`.
+
 ## [0.3.11] - 2026-12-29
 
 ### Changed

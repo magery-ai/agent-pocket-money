@@ -38,7 +38,7 @@
 | `allowlist` | yes | first payment to a new payee (one-time code) | yes — payees already in the ledger | any known payee without asking; a new payee asks for a code |
 | `auto` | yes | no | no | any address, inside the caps |
 
-The allowlist is not a separate list to maintain: it is the `to` already in the ledger for this cluster and network. A payee counts once a payment to it is signed, so an open row — including an unknown outcome — already puts it on the allowlist, and it covers every asset on that cluster and network. A failed or expired send does not count. A new wallet starts in `confirm`; the caps are the same in all three modes.
+The allowlist is not a separate list to maintain: it is the `to` already in the ledger for this cluster and network. A payee counts once a payment to it is signed, so an open row — including an unknown outcome — already puts it on the allowlist, and it covers every asset on that cluster and network. A failed, expired or revoked send does not count: `agent-pocket-money revoke <address>` appends a `revoked` row for each open send to that payee and it becomes a new payee again. A new wallet starts in `confirm`; the caps are the same in all three modes.
 
 | What you want | How it happens |
 |---|---|
@@ -126,17 +126,17 @@ changes four things:
 - what the CLI prints, including a `cluster:` line and `(devnet)` / `(sepolia)`
   / `(mainnet)` network labels.
 
-Testnet moves worthless test funds from faucets; mainnet moves real money, with
-no backup and no recovery, and the limits are the only guard. Mainnet is
+Testnet moves worthless test funds from faucets; mainnet moves real money, with no
+seed phrase and no recovery, and the limits are the only guard. Mainnet is
 opt-in per wallet: `agent-pocket-money create --cluster mainnet` prints a
 five-line warning and requires a human at the terminal to type `mainnet`;
 without a TTY it exits `2` and writes nothing.
 
-`--cluster` is accepted by `create`, `import`, `balance`, `receive`, `send`,
-`status`, `policy` and `history`; with no flag the policy's cluster wins. It can
-only downgrade: `--cluster testnet` is always allowed, while `--cluster mainnet`
-is refused unless the policy already says `mainnet` (except the typed
-`create --cluster mainnet` confirmation for a new wallet above). `create`
+`--cluster` is accepted by `create`, `import`, `export`, `balance`, `receive`,
+`send`, `status`, `policy`, `revoke` and `history`; with no flag the policy's
+cluster wins. It can only downgrade: `--cluster testnet` is always allowed, while
+`--cluster mainnet` is refused unless the policy already says `mainnet` (except the
+typed `create --cluster mainnet` confirmation for a new wallet above). `create`
 refuses to change an existing policy's cluster — set `"cluster"` in the policy
 file and re-run, because the policy file records the decision.
 
@@ -194,7 +194,7 @@ For one-off commands, `npx` works without a global install and is the default
 before you install globally:
 
 ```sh
-npx -y @magery-ai/agent-pocket-money@0.3.11 balance
+npx -y @magery-ai/agent-pocket-money@0.3.12 balance
 ```
 
 Use the global install for `agent-pocket-money install` (it must write into the
@@ -226,17 +226,20 @@ time.
   Nothing is signed before the approval exists.
 - **Allowlist from history.** In `allowlist` mode the agent pays on its own only
   to a payee the ledger already shows; the first payment to a new one still needs
-  the code. A payee becomes known once a payment to it is signed (not failed or
-  expired), even if the outcome stays open; the same payee is allowed for every
-  asset on that cluster and network. The side-by-side table is under
-  [What you get](#what-you-get).
+  the code. A payee becomes known once a payment to it is signed (not failed,
+  expired or revoked), even if the outcome stays open; the same payee is allowed
+  for every asset on that cluster and network. `revoke <address>` takes one back.
+  The side-by-side table is under [What you get](#what-you-get).
 - **Signed before broadcast.** The signed row is durable in the ledger before
   the network sees it. Every retry re-broadcasts the identical bytes.
 - **No silent retry.** An unknown outcome is reported as unknown; the reserved
   row is resolved on the next write (`send`, `approve` or `cancel`), or read
   with `status` (which writes nothing).
-- **No backup.** The key files are the only copy. Losing them loses the
-  funds; `create` says so.
+- **No backup.** The key files are the only copy. Losing them loses the funds;
+  `create` says so. `export --network <net> --out <path>` copies one key to a
+  `0600` file you choose, and the hex never passes through the agent. There is no
+  seed phrase and no recovery, and `export` does not back up the policy or the
+  ledger.
 
 `confirm` is the default when the policy is created. There is no `confirmAbove`
 threshold.
@@ -254,6 +257,7 @@ Found a problem? Report it as described in [SECURITY.md](SECURITY.md).
 |---|---|
 | `agent-pocket-money create` | Create both keys, a closed `confirm` policy, and an empty ledger. `--cluster mainnet` opts in with a typed terminal confirmation; `create` refuses to change an existing policy's cluster. |
 | `agent-pocket-money import` | Import one network's private key from a `0600` file; creates the closed policy and ledger if absent. |
+| `agent-pocket-money export` | Copy one network's key to a new `0600` file at `--out`, for the human to store. Prints a path and an address, never the key; refuses an `--out` that exists or sits inside the wallet. |
 | `agent-pocket-money balance` | Show on-chain balances and today's remaining limits. |
 | `agent-pocket-money receive` | Show the receive address for `--network`. |
 | `agent-pocket-money send` | Send under the policy; creates an approval request in `confirm` mode. An identical send reuses it: `existing request reused` when unapproved, `already approved; run send --request <id>` when approved. `--dry-run` quotes without signing (see [How spending works](#how-spending-works)). |
@@ -261,6 +265,7 @@ Found a problem? Report it as described in [SECURITY.md](SECURITY.md).
 | `agent-pocket-money cancel <id>` | Cancel one pending approval request; signs nothing. |
 | `agent-pocket-money pending` | List open approval requests. It never writes a live request; expired files are unlinked lazily, which is the only filesystem effect. |
 | `agent-pocket-money policy` | Show the policy path, mode, limits, remaining budget, and exact keys. |
+| `agent-pocket-money revoke <address>` | Append a `revoked` row for every open send to that payee on the active cluster, so `allowlist` treats it as new again. Settled, failed and expired rows are untouched; nothing is signed or broadcast, and each closed send's hash is printed for `status`. |
 | `agent-pocket-money history` | Show ledger rows from the active cluster, oldest first; `--all-clusters` shows both with a cluster column; `--unresolved` shows only open `signed` rows. |
 | `agent-pocket-money status <hash>` | Ask the chain about one transaction. Writes nothing. |
 | `agent-pocket-money install --agent <name>` | Copy the skill into an agent's skills root. |
@@ -269,8 +274,8 @@ Found a problem? Report it as described in [SECURITY.md](SECURITY.md).
 Approval request ids are ULIDs: 26 characters, uppercase, for example `01M9PXX2WRKSH7EV56HREYDRY5`. Copy the id from the `send` output.
 
 `--json` is available on `balance`, `history`, `status`, `send`, `cancel`,
-`pending` and `policy` for machine-readable output with stable field names;
-human output stays the default.
+`pending`, `policy`, `revoke` and `export` for machine-readable output with stable
+field names; human output stays the default.
 
 ## Exit codes
 

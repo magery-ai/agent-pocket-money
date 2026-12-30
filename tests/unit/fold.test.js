@@ -23,7 +23,7 @@ const signedWith = (id, day, amount, overrides = {}) => ({ ...signed(id, day, am
 
 /**
  * @param {string} id
- * @param {'settled' | 'failed' | 'expired'} type
+ * @param {'settled' | 'failed' | 'expired' | 'revoked'} type
  * @param {string} ref
  * @returns {import('../../src/ledger/schema.mjs').ResolutionRow}
  */
@@ -31,6 +31,7 @@ function resolution(id, type, ref) {
   const ts = '2026-12-12T00:01:00.000Z';
   if (type === 'settled') return { v: 1, id, type: 'settled', ts, ref, hash: 'h' };
   if (type === 'failed') return { v: 1, id, type: 'failed', ts, ref, error: 'x' };
+  if (type === 'revoked') return { v: 1, id, type: 'revoked', ts, ref, reason: 'payee revoked' };
   return { v: 1, id, type: 'expired', ts, ref, reason: 'blockhash expired' };
 }
 
@@ -222,4 +223,21 @@ test('knownPayees ignores the day and the asset and lists a payee once', () => {
   const unpaid = signedWith('c', '2026-12-12', '1', { to: 'other' });
 
   assert.deepEqual([...knownPayees([usdc, sol, unpaid], 'testnet', 'solana')], ['payee', 'other']);
+});
+
+test('a revoked row releases like an expired one and de-trusts the payee', () => {
+  const rows = [signed('a', '2026-12-11', '1.00'), resolution('r1', 'revoked', 'a')];
+  const result = fold(rows, at('2026-12-11'), 'testnet');
+  assert.equal(result.stateOf.get('a'), 'revoked');
+  assert.equal(result.byAsset.solana.USDC.open, 0n);
+  assert.equal(result.byAsset.solana.USDC.settled, 0n);
+  assert.deepEqual(result.openRows, []);
+  assert.deepEqual([...knownPayees(rows, 'testnet', 'solana')], []);
+});
+
+test('an open payee stays known until a revoked row drops it', () => {
+  const open = [signedWith('a', '2026-12-11', '1.00', { to: 'payee' })];
+  assert.deepEqual([...knownPayees(open, 'testnet', 'solana')], ['payee']);
+  const revoked = [...open, resolution('r1', 'revoked', 'a')];
+  assert.deepEqual([...knownPayees(revoked, 'testnet', 'solana')], []);
 });

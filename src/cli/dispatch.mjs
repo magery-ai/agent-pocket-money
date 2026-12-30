@@ -15,6 +15,7 @@ import { runApproval } from './approval-commands.mjs';
 import { runInstall } from './install-commands.mjs';
 import { runRead } from './read-commands.mjs';
 import { runSend } from './send-command.mjs';
+import { runWrite } from './write-commands.mjs';
 import { renderCreateHuman, renderImportHuman, renderReceiveHuman } from './render.mjs';
 /** @typedef {import('../net/adapter.mjs').ChainAdapter} ChainAdapter */
 /** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
@@ -112,12 +113,11 @@ async function run(parsed, io, stdout) {
     case 'install':
     case 'uninstall':
       return runInstall(command, parsed, context, stdout);
+    case 'revoke':
+    case 'export':
+      return runWrite(command, parsed, context, stdout);
     default:
-      throw new UsageError(
-        'usage',
-        `usage: unknown command: ${command}; run --help for usage`,
-        { command },
-      );
+      throw new UsageError('usage', `usage: unknown command: ${command}; run --help for usage`, { command });
   }
 }
 /** @param {Io} io @param {ReturnType<typeof parseArgs>} parsed @returns {Context} */
@@ -137,14 +137,13 @@ function chooseCluster(home, parsed) {
   const requested = assertFlagCluster(flags.cluster);
   if (command === 'create') return requested ?? DEFAULT_CLUSTER;
   if (command === 'status') return statusCluster(home, parsed, requested);
-  if (command !== null && ['balance', 'policy', 'send', 'approve'].includes(command)) return activeCluster({ home, requested });
-  if (command !== null && ['import', 'receive', 'history'].includes(command)) return activeClusterOrDefault({ home, requested });
+  if (command !== null && ['balance', 'policy', 'send', 'approve', 'revoke'].includes(command)) return activeCluster({ home, requested });
+  if (command !== null && ['import', 'export', 'receive', 'history'].includes(command)) return activeClusterOrDefault({ home, requested });
   return DEFAULT_CLUSTER;
 }
 /** @param {string} home @param {ReturnType<typeof parseArgs>} parsed @param {unknown} requested @returns {Cluster} */
 function statusCluster(home, parsed, requested) {
   if (parsed.positionals.length !== 1) return DEFAULT_CLUSTER;
   const recorded = recordedCluster(home, parsed.positionals[0]);
-  if (recorded !== null) return recorded.cluster;
-  return activeClusterOrDefault({ home, requested });
+  return recorded !== null ? recorded.cluster : activeClusterOrDefault({ home, requested });
 }

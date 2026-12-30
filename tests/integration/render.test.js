@@ -38,7 +38,7 @@ import {
 } from '../../src/cli/render.mjs';
 import { dispatch } from '../../src/cli/dispatch.mjs';
 import { appendRow } from '../../src/ledger/append.mjs';
-import { settledRow, signedRow } from '../../src/ledger/schema.mjs';
+import { revokedRow, settledRow, signedRow } from '../../src/ledger/schema.mjs';
 import { createWallet } from '../../src/ops/create.mjs';
 import { importKey } from '../../src/ops/import.mjs';
 import { showBalance } from '../../src/ops/balance.mjs';
@@ -955,3 +955,22 @@ test('the real binary reads an empty history and refuses unknown and misplaced i
 function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
+
+test('history prints a revoked resolution and dashes when no signed row matches', () => {
+  const rows = [
+    signedFor({ id: ID_A, ts: '2026-12-11T11:58:00.000Z' }),
+    revokedRow({
+      id: ID_B, ts: '2026-12-11T11:58:06.000Z', ref: ID_A, reason: 'manual',
+    }),
+  ];
+
+  assert.equal(renderHistoryHuman({ rows }), [
+    '2026-12-11T11:58:00.000Z  solana  USDC  1.25  to 9yP...  signed',
+    '2026-12-11T11:58:06.000Z  solana  USDC  1.25  to 9yP...  revoked',
+    '',
+  ].join('\n'));
+  assert.equal(
+    renderHistoryHuman({ rows: [rows[1]] }),
+    '2026-12-11T11:58:06.000Z  -  -  -  -  revoked\n',
+  );
+});

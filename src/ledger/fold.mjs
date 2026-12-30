@@ -17,7 +17,8 @@ const DECIMALS = { SOL: 9, ETH: 18, USDC: 6 };
 
 /**
  * Pure reservation fold. Open `signed` rows reserve, settled rows keep their
- * amount on the signed day, and failed/expired release. Only rows signed on
+ * amount on the signed day, and failed/expired/revoked release. A state is
+ * `'settled' | 'failed' | 'expired' | 'revoked' | 'open'`; only rows signed on
  * `utcDay(now)` and belonging to the active cluster contribute to `byAsset`;
  * `stateOf` and `openRows` are global.
  *
@@ -62,8 +63,8 @@ export function fold(rows, now, cluster) {
 
 /**
  * Payees this wallet has already sent to on one cluster and network: the `to` of
- * every signed row that is not failed or expired, so an open row counts as well —
- * the transaction was built and signed. Matching is on the canonical address as
+ * every signed row that is not failed, expired or revoked, so an open row counts as
+ * well — the transaction was built and signed. Matching is on the canonical address as
  * the ledger stores it; the caller canonicalizes the incoming `--to`. No day
  * filter: the allowlist is the wallet's history, not today's spend. Pure; no I/O.
  *

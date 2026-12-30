@@ -5,17 +5,19 @@ import { bad, checkTs, validateRow } from './validate.mjs';
 /** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
 /** @typedef {'solana' | 'base'} Network */
 /** @typedef {'SOL' | 'ETH' | 'USDC'} Asset */
-/** @typedef {'settled' | 'failed' | 'expired' | 'open'} RowState */
+/** @typedef {'settled' | 'failed' | 'expired' | 'revoked' | 'open'} RowState */
 /** @typedef {{ v: 1, id: string, type: 'signed', ts: string, day: string, cluster: Cluster, network: Network, asset: Asset, amount: string, to: string, fee: string, feeAsset: Asset, hash: string, raw: string, approvalId?: string }} SignedRow */
 /** @typedef {{ v: 1, id: string, type: 'settled', ts: string, ref: string, hash: string }} SettledRow */
 /** @typedef {{ v: 1, id: string, type: 'failed', ts: string, ref: string, error: string }} FailedRow */
 /** @typedef {{ v: 1, id: string, type: 'expired', ts: string, ref: string, reason: string }} ExpiredRow */
-/** @typedef {SettledRow | FailedRow | ExpiredRow} ResolutionRow */
+/** @typedef {{ v: 1, id: string, type: 'revoked', ts: string, ref: string, reason: string }} RevokedRow */
+/** @typedef {SettledRow | FailedRow | ExpiredRow | RevokedRow} ResolutionRow */
 /** @typedef {SignedRow | ResolutionRow} Row */
 /** @typedef {Omit<SignedRow, 'v' | 'type' | 'day'> & { day?: string }} SignedFields */
 /** @typedef {Omit<SettledRow, 'v' | 'type'>} SettledFields */
 /** @typedef {Omit<FailedRow, 'v' | 'type'>} FailedFields */
 /** @typedef {Omit<ExpiredRow, 'v' | 'type'>} ExpiredFields */
+/** @typedef {Omit<RevokedRow, 'v' | 'type'>} RevokedFields */
 
 export { validateRow } from './validate.mjs';
 
@@ -56,6 +58,14 @@ export function failedRow(fields) {
 export function expiredRow(fields) {
   /** @type {ExpiredRow} */
   const row = { v: 1, id: fields.id, type: 'expired', ts: fields.ts, ref: fields.ref, reason: fields.reason };
+  validateRow(row);
+  return row;
+}
+
+/** @param {RevokedFields} fields @returns {RevokedRow} */
+export function revokedRow(fields) {
+  /** @type {RevokedRow} */
+  const row = { v: 1, id: fields.id, type: 'revoked', ts: fields.ts, ref: fields.ref, reason: fields.reason };
   validateRow(row);
   return row;
 }
