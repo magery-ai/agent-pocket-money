@@ -1,6 +1,6 @@
 ---
 name: agent-pocket-money
-description: Pocket money for an AI agent. A local, non-custodial wallet on Solana and Base, closed by default, with per-send and per-day limits in native units. Confirm mode asks the human, auto spends inside the limits. The CLI also installs this skill into an agent's skills root and removes exactly what it wrote. USDC, SOL, ETH, and x402 endpoints paid in USDC. Testnet default, mainnet opt-in.
+description: Pocket money for an AI agent. A local, non-custodial wallet on Solana and Base, closed by default, with per-send and per-day limits in native units. Confirm mode asks the human, auto spends inside the limits. The CLI also installs this skill into an agent's skills root and removes exactly what it wrote. USDC, SOL, ETH, and x402 endpoints paid in USDC. Testnet default, mainnet opt-in. `export` copies one network's key to a new 0600 file the human chooses, printing a path and an address but never the key material.
 license: MIT
 metadata:
   openclaw:
@@ -45,7 +45,7 @@ Run this before anything else:
 
 ```sh
 node --version   # must be v22.18.0 or newer
-npx -y @magery-ai/agent-pocket-money@0.4.1 --version
+npx -y @magery-ai/agent-pocket-money@0.4.2 --version
 ```
 
 `npx` is the default way to run a command before a global install exists: it
@@ -58,7 +58,7 @@ honestly: this package executes code with the agent's filesystem and network
 privileges, so the approval is meaningful. Version pinning prevents drift between
 calls; it is not a trust decision about the publisher.
 
-Whether you run `npx -y @magery-ai/agent-pocket-money@0.4.1` or a global
+Whether you run `npx -y @magery-ai/agent-pocket-money@0.4.2` or a global
 `agent-pocket-money`, global flags go before the command, not after it:
 `--help` (usage, exit `0`) and `--debug <command> ...` (stack traces to stderr
 only, never key material or raw bytes). After the command these flags are
@@ -75,7 +75,7 @@ Only an old or missing Node is a stop.
 
 Removal is covered at the end of this document.
 
-`npx -y @magery-ai/agent-pocket-money@0.4.1 <command>` runs any command without
+`npx -y @magery-ai/agent-pocket-money@0.4.2 <command>` runs any command without
 a global install, including `create`. The global install is the steady path and
 the only one that can place the skill into an agent's skills root:
 
@@ -967,13 +967,6 @@ What `pay` does not do, said plainly too:
   returns and does not verify it on chain, because the seller paid for that
   settlement. An unanswered payment holds its amount until `validBefore` and then
   expires; it is not silently re-paid.
-- Expiry is not a refund, and it is not proof the seller failed to collect. A
-  seller who took the money and never answered looks exactly like one who never
-  got it: there is no chain for APM to ask about an x402 payment, because the
-  seller is the one who broadcast it. So when `validBefore` passes the reservation
-  is released and that amount is spendable again today, collected or not. What a
-  silent seller wins back is that much of `maxPerDay`, and the row reads `expired`
-  with no hash either way — check `status <id>` before trusting the day's total.
 
 ## 12. References
 

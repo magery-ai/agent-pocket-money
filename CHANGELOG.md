@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.2] - 2027-01-01
+
+### Changed
+
+- **Documentation only: no behaviour, no dependency, no exit code moves.** The
+  0.4.1 wording about an expired payment is restored to what 0.4.0 said — "an
+  unanswered payment holds its amount until `validBefore` and then expires; it is
+  not silently re-paid" — because the extra paragraph was read by ClawHub's scanners
+  as the finding rather than as the disclosure, and it carried advice that does not
+  work: an expired x402 row has no hash, and `status` matches only `signed.hash` or
+  `settled.hash`, so `status <id>` cannot find that row. The reasoning stays where a
+  maintainer reads it, in `notes/specs/2027-01-01-x402-design.md`.
+- **The skill description says what `export` does.** It copies one network's key to a
+  new `0600` file the human chooses, printing a path and an address but never the key
+  material — the same words §5 of the skill already uses, now in SKILL.md's
+  frontmatter and in `agents/openai.yaml`, where a reader of the listing looks first.
+
 ## [0.4.1] - 2027-01-01
 
 ### Fixed

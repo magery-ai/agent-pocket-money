@@ -96,11 +96,6 @@ hash of our own: we never submitted one.
 - A `settled` outcome is the seller's word; the hash is the one the seller reported. An
   unanswered payment stays open until `validBefore` and then expires — it is never sent
   a second time.
-- Expiry is not proof the seller failed to collect. There is no chain answer for an x402
-  row, because the seller broadcast the transaction, so an expired row releases its
-  reservation and the amount counts as unspent today whether or not it was taken. A
-  seller who redeems and stays silent gets that much of the daily cap back. The hold
-  bounds the exposure to one price for one window; only the seller's answer settles it.
 - The seller's settlement text is bounded before it is kept: non-printable characters
   become `?`, the line is trimmed, and 128 characters is the most APM stores or prints.
   A `PAYMENT-RESPONSE` header cannot smuggle a second `tx:` line into a receipt, a ledger
