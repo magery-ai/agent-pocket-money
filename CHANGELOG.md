@@ -6,6 +6,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1] - 2027-01-01
+
+### Fixed
+
+- **`pay`'s request timeout is APM's own timer.** `httpRequest` armed
+  `AbortSignal.timeout()`, whose timer is unref'd: if nothing else holds the event
+  loop, the loop drains and the timeout never happens at all. A real socket does keep
+  the loop alive, so a live purchase still times out — but the guarantee belonged to
+  the transport instead of to the wallet, and the suite, whose seller answers through
+  an injected promise, failed on Node 22 for exactly that reason (three tests in
+  `tests/unit/x402-http.test.js`, `Promise resolution is still pending but the event
+  loop has already resolved`). `httpRequest` now holds an `AbortController` and a ref'd
+  `setTimeout`, cleared on every path so a finished request leaves no handle keeping
+  the process idle. Nothing a caller sees changes: a timeout is still `http-timeout`,
+  the same message, the same exit code.
+
+### Changed
+
+- **SKILL §11 and `references/security.md` say out loud that an expired payment is not
+  a refund.** A ClawHub scan of 0.4.0 marked the skill `suspicious` on this point, and
+  it read the documented rule correctly: an x402 row that never got an answer goes
+  `expired` at `validBefore` and releases its reservation, while expiry proves only that
+  the authorization can no longer be redeemed — never that it was not redeemed before
+  then. The behaviour is unchanged and stays an honest limit; what changed is that both
+  pages now name the exposure (that price, that window, back out of `maxPerDay`) instead
+  of leaving a reader to infer it.
+
 ## [0.4.0] - 2027-01-01
 
 ### Added

@@ -159,6 +159,8 @@ test('a transport failure is a named chain error without the seller body', async
 
 test('a timeout aborts the request and is named', async () => {
   let aborted = false;
+  // Nothing here holds the event loop: no socket, no timer of its own. APM has to arm the
+  // timeout itself, because an unref'd one (AbortSignal.timeout) dies with the drained loop.
   const slow = (
     /** @type {string} */ _url,
     /** @type {RequestInitLike} */ init,
@@ -177,6 +179,12 @@ test('a timeout aborts the request and is named', async () => {
     },
   );
   assert.equal(aborted, true);
+});
+
+test('a finished request leaves no timer holding the process open', async () => {
+  await httpRequest({ url: ENDPOINT, fetchImpl: recorder().fetchImpl, timeoutMs: 60_000 });
+  const held = process.getActiveResourcesInfo().filter((kind) => kind === 'Timeout');
+  assert.deepEqual(held, [], 'an uncleared timeout makes `pay` idle for the rest of its window');
 });
 
 test('a response that is not a shape we can read is a chain error', async () => {

@@ -1,13 +1,16 @@
 import { ChainError } from '../shared/errors.mjs';
 import { hostOf } from '../shared/url.mjs';
 import { readBody } from './body.mjs';
+import { transportFailure } from './http-failure.mjs';
 import { pickHeader, responseHeaders } from './headers.mjs';
 
 /**
  * The HTTP seam for `pay` (design: x402 §3, §7). One request shape: no redirects
  * followed, a capped body, a timeout that always ends. Following a redirect is
  * refused rather than done, because a redirect can change the seller and this
- * request carries money.
+ * request carries money. The timeout is APM's own ref'd timer: an unref'd one
+ * (AbortSignal.timeout's) disappears with the event loop if the transport holds
+ * nothing, and a request that outlives its timeout is a request nobody answered.
  */
 
 const PROBE_TIMEOUT_MS = 15_000;
@@ -92,55 +95,43 @@ export async function httpRequest(args) {
   /** @type {Record<string, string>} */
   const sent = { Accept: 'application/json, */*', ...headers };
   if (method === 'POST' && body !== undefined) sent['content-type'] = 'text/plain;charset=UTF-8';
-  const signal = AbortSignal.timeout(timeoutMs);
-  /** @type {(error: unknown) => ChainError} */
-  const failed = (error) => transportFailure(error, host, timeoutMs, signal);
-  /** @type {Response} */
-  let response;
+  // A ref'd timer, not AbortSignal.timeout's unref'd one, which lets the loop drain and the
+  // timeout vanish. The request has to end whatever the transport behind `fetchImpl` does.
+  const control = new AbortController();
+  const timer = setTimeout(() => control.abort(), timeoutMs);
   try {
-    response = /** @type {Response} */ (await fetchImpl(url, {
-      method,
-      headers: sent,
-      body: method === 'POST' ? body : undefined,
-      redirect: 'manual',
-      signal,
-    }));
-  } catch (error) {
-    throw failed(error);
+    /** @type {(error: unknown) => ChainError} */
+    const failed = (error) => transportFailure(error, host, timeoutMs, control.signal);
+    /** @type {Response} */
+    let response;
+    try {
+      response = /** @type {Response} */ (await fetchImpl(url, {
+        method,
+        headers: sent,
+        body: method === 'POST' ? body : undefined,
+        redirect: 'manual',
+        signal: control.signal,
+      }));
+    } catch (error) {
+      throw failed(error);
+    }
+    const status = Number.isInteger(response?.status) ? response.status : Number.NaN;
+    if (!Number.isInteger(status)) {
+      const message = `network: the seller returned an unreadable response (${host})`;
+      throw new ChainError('http-invalid-response', message, { reason: 'http-invalid-response', host });
+    }
+    const seen = responseHeaders(response.headers);
+    const read = await readBody(response, failed);
+    const moved = response.redirected === true || (status >= 300 && status < 400);
+    return {
+      status,
+      headers: seen,
+      bodyText: read.text,
+      truncated: read.truncated,
+      redirected: moved,
+      location: moved ? pickHeader(seen, 'location') : null,
+    };
+  } finally {
+    clearTimeout(timer);
   }
-  const status = Number.isInteger(response?.status) ? response.status : Number.NaN;
-  if (!Number.isInteger(status)) {
-    throw new ChainError('http-invalid-response', `network: the seller returned an unreadable response (${host})`, {
-      reason: 'http-invalid-response',
-      host,
-    });
-  }
-  const seen = responseHeaders(response.headers);
-  const read = await readBody(response, failed);
-  const moved = response.redirected === true || (status >= 300 && status < 400);
-  return {
-    status,
-    headers: seen,
-    bodyText: read.text,
-    truncated: read.truncated,
-    redirected: moved,
-    location: moved ? pickHeader(seen, 'location') : null,
-  };
-}
-
-/**
- * @param {unknown} error
- * @param {string} host
- * @param {number} timeoutMs
- * @param {AbortSignal} signal
- * @returns {ChainError}
- */
-function transportFailure(error, host, timeoutMs, signal) {
-  const name = /** @type {{ name?: string }} */ (error)?.name;
-  const aborted = name === 'TimeoutError' || name === 'AbortError' || signal.aborted;
-  const reason = aborted ? 'http-timeout' : 'http-transport';
-  const message = aborted
-    ? `network: the seller did not answer within ${Math.round(timeoutMs / 1000)} s (${host})`
-    : `network: the seller could not be reached (${host})`;
-  return new ChainError(reason, message, { reason, host });
 }
