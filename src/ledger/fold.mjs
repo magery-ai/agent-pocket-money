@@ -5,8 +5,10 @@ import { InternalError } from '../shared/errors.mjs';
 
 /** @typedef {import('./schema.mjs').Row} Row */
 /** @typedef {import('./schema.mjs').SignedRow} SignedRow */
+/** @typedef {import('./schema.mjs').X402Row} X402Row */
 /** @typedef {import('./schema.mjs').ResolutionRow} ResolutionRow */
 /** @typedef {import('./schema.mjs').RowState} RowState */
+/** @typedef {SignedRow | X402Row} TermsRow */
 /** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
 /** @typedef {{ settled: bigint, open: bigint }} Totals */
 /** @typedef {{ [network: string]: { [asset: string]: Totals } }} ByAsset */
@@ -16,7 +18,20 @@ import { InternalError } from '../shared/errors.mjs';
 const DECIMALS = { SOL: 9, ETH: 18, USDC: 6 };
 
 /**
- * Pure reservation fold. Open `signed` rows reserve, settled rows keep their
+ * A row that commits money: `signed` for a transaction this wallet broadcast,
+ * `x402` for an authorization it signed for a seller to broadcast. Both reserve
+ * today's limit, both are what a resolution row points at, and neither is a
+ * resolution — which is why the fold keys on this and not on `type === 'signed'`.
+ *
+ * @param {Row} row
+ * @returns {row is TermsRow}
+ */
+export function isTerms(row) {
+  return row.type === 'signed' || row.type === 'x402';
+}
+
+/**
+ * Pure reservation fold. Open terms rows reserve, settled rows keep their
  * amount on the signed day, and failed/expired/revoked release. A state is
  * `'settled' | 'failed' | 'expired' | 'revoked' | 'open'`; only rows signed on
  * `utcDay(now)` and belonging to the active cluster contribute to `byAsset`;
@@ -25,7 +40,7 @@ const DECIMALS = { SOL: 9, ETH: 18, USDC: 6 };
  * @param {Row[]} rows
  * @param {Date} now
  * @param {Cluster} cluster
- * @returns {{ stateOf: Map<string, RowState>, openRows: SignedRow[], byAsset: ByAsset }}
+ * @returns {{ stateOf: Map<string, RowState>, openRows: TermsRow[], byAsset: ByAsset }}
  */
 export function fold(rows, now, cluster) {
   if (!isCluster(cluster)) {
@@ -34,21 +49,21 @@ export function fold(rows, now, cluster) {
     });
   }
   const day = utcDay(now);
-  /** @type {Map<string, SignedRow>} */
-  const signedById = new Map();
+  /** @type {Map<string, TermsRow>} */
+  const termsById = new Map();
   /** @type {Map<string, ResolutionRow>} */
   const resolvedByRef = new Map();
   for (const row of rows) {
-    if (row.type === 'signed') signedById.set(row.id, row);
+    if (isTerms(row)) termsById.set(row.id, row);
     else resolvedByRef.set(row.ref, row);
   }
 
   /** @type {Map<string, RowState>} */
   const stateOf = new Map();
-  /** @type {SignedRow[]} */
+  /** @type {TermsRow[]} */
   const openRows = [];
   const byAsset = emptyTotals();
-  for (const row of signedById.values()) {
+  for (const row of termsById.values()) {
     const resolution = resolvedByRef.get(row.id);
     const state = resolution === undefined ? 'open' : resolution.type;
     stateOf.set(row.id, state);
@@ -62,11 +77,14 @@ export function fold(rows, now, cluster) {
 }
 
 /**
- * Payees this wallet has already sent to on one cluster and network: the `to` of
- * every signed row that is not failed, expired or revoked, so an open row counts as
- * well — the transaction was built and signed. Matching is on the canonical address as
- * the ledger stores it; the caller canonicalizes the incoming `--to`. No day
- * filter: the allowlist is the wallet's history, not today's spend. Pure; no I/O.
+ * Payees this wallet has already paid on one cluster and network: the `to` of
+ * every terms row that is not failed, expired or revoked, so an open row counts as
+ * well — the transaction was built and signed, the authorization was signed. A
+ * settled x402 payment makes that endpoint a known payee, which is how
+ * `allowlist` learns a seller without any code of its own. Matching is on the
+ * canonical address as the ledger stores it; the caller canonicalizes the
+ * incoming `--to`. No day filter: the allowlist is the wallet's history, not
+ * today's spend. Pure; no I/O.
  *
  * @param {Row[]} rows
  * @param {Cluster} cluster
@@ -74,17 +92,17 @@ export function fold(rows, now, cluster) {
  * @returns {Set<string>}
  */
 export function knownPayees(rows, cluster, network) {
-  /** @type {Map<string, SignedRow>} */
-  const signedById = new Map();
+  /** @type {Map<string, TermsRow>} */
+  const termsById = new Map();
   /** @type {Map<string, ResolutionRow>} */
   const resolvedByRef = new Map();
   for (const row of rows) {
-    if (row.type === 'signed') signedById.set(row.id, row);
+    if (isTerms(row)) termsById.set(row.id, row);
     else resolvedByRef.set(row.ref, row);
   }
   /** @type {Set<string>} */
   const payees = new Set();
-  for (const row of signedById.values()) {
+  for (const row of termsById.values()) {
     if (row.cluster !== cluster || row.network !== network) continue;
     const state = resolvedByRef.get(row.id);
     if (state !== undefined && state.type !== 'settled') continue;
@@ -108,7 +126,7 @@ export function spentToday(byAsset, network, asset) {
   return totals.settled + totals.open;
 }
 
-/** @param {SignedRow} row @returns {bigint} */
+/** @param {TermsRow} row @returns {bigint} */
 function units(row) {
   return parseAmount(row.amount, DECIMALS[row.asset]);
 }

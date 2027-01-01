@@ -8,6 +8,10 @@
  * @property {string} to
  * @property {string} expiresAt
  * @property {boolean} approved
+ * @property {'x402'} [kind]
+ * @property {string} [host]
+ * @property {string} [url]
+ * @property {'GET' | 'POST'} [method]
  */
 
 /** @typedef {{ id: string, cluster: string, network: string, asset: string, amount: string, to: string, expires: string, approved: string }} TableRow */
@@ -15,7 +19,8 @@
 /**
  * The §8.1 pending table: id, cluster, terms, expiry and approved state,
  * oldest first (the op already sorts by ULID). Expiry shows the UTC clock
- * time.
+ * time. An x402 request also gets one indented line naming the endpoint its
+ * consent was given for: the payee address alone does not say what is being bought.
  *
  * @param {{ requests: PendingView[] }} view
  * @returns {string}
@@ -41,7 +46,11 @@ export function renderPendingHuman(view) {
     expires: columnWidth('expires', rows, 'expires', 10),
   };
   const lines = [headerLine(width)];
-  for (const row of rows) lines.push(rowLine(row, width));
+  for (const [index, row] of rows.entries()) {
+    lines.push(rowLine(row, width));
+    const request = view.requests[index];
+    if (request.url !== undefined) lines.push(`  pay: ${request.method} ${request.url}`);
+  }
   return `${lines.join('\n')}\n`;
 }
 
@@ -60,8 +69,22 @@ export function renderPendingJson(view) {
       to: request.to,
       expiresAt: request.expiresAt,
       approved: request.approved,
+      ...termsOf(request),
     })),
   };
+}
+
+/**
+ * The endpoint keys, present only for an x402 request so a send keeps the exact JSON
+ * shape it had before x402 existed.
+ *
+ * @param {PendingView} request
+ * @returns {Record<string, string>}
+ */
+function termsOf(request) {
+  if (request.kind !== 'x402') return {};
+  return { kind: request.kind, host: /** @type {string} */ (request.host),
+    url: /** @type {string} */ (request.url), method: /** @type {string} */ (request.method) };
 }
 
 /**

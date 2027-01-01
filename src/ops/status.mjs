@@ -1,4 +1,5 @@
 import { readRows } from '../ledger/append.mjs';
+import { isTerms } from '../ledger/fold.mjs';
 import { DEFAULT_CLUSTER } from '../net/cluster.mjs';
 import { ChainError, UsageError } from '../shared/errors.mjs';
 
@@ -6,6 +7,7 @@ import { ChainError, UsageError } from '../shared/errors.mjs';
 /** @typedef {{ solana: ChainAdapter, base: ChainAdapter }} Adapters */
 /** @typedef {import('../ledger/schema.mjs').Row} Row */
 /** @typedef {import('../ledger/schema.mjs').SignedRow} SignedRow */
+/** @typedef {import('../ledger/schema.mjs').X402Row} X402Row */
 /** @typedef {'solana' | 'base'} Network */
 /** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
 /** @typedef {{ network: Network, cluster: Cluster }} Recorded */
@@ -13,9 +15,10 @@ import { ChainError, UsageError } from '../shared/errors.mjs';
 /** @typedef {'settled' | 'failed' | 'unknown'} Outcome */
 
 /**
- * The network and cluster the ledger already recorded for a transaction hash:
- * a `signed` row's own fields, or the `signed` row a `settled` row references
- * (§8, §11.3). `null` when the hash is unknown.
+ * The network and cluster the ledger already recorded for a transaction hash: a
+ * `signed` row's own fields, or the terms row a `settled` row references (§8,
+ * §11.3). An x402 settlement lands here through its `x402` row. `null` when the
+ * hash is unknown.
  *
  * @param {string} home
  * @param {string} hash
@@ -59,20 +62,23 @@ function clusterFor(rows, hash) {
   }
   for (const row of rows) {
     if (row.type !== 'settled' || row.hash !== hash) continue;
-    const signed = findSigned(rows, row.ref);
-    return signed === undefined ? null : { network: signed.network, cluster: signed.cluster };
+    const terms = findTerms(rows, row.ref);
+    return terms === undefined ? null : { network: terms.network, cluster: terms.cluster };
   }
   return null;
 }
 
 /**
+ * The row a `settled` row points at, of either kind: a `pay` settlement references
+ * an `x402` row, and that row is where the network and cluster are recorded.
+ *
  * @param {Row[]} rows
  * @param {string} id
- * @returns {SignedRow | undefined}
+ * @returns {SignedRow | X402Row | undefined}
  */
-function findSigned(rows, id) {
+function findTerms(rows, id) {
   for (const row of rows) {
-    if (row.type === 'signed' && row.id === id) return row;
+    if (isTerms(row) && row.id === id) return row;
   }
   return undefined;
 }

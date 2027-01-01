@@ -14,6 +14,9 @@ Commands:
   receive --network <net>      Show the receive address
   send --network <net> --asset <asset> --to <address> --amount <amount> [--dry-run]
                                Send under the policy; --dry-run quotes only
+  pay <url> [--method GET|POST] [--body <text>] [--json]
+                               Pay an x402 endpoint under the same policy
+  pay --request <id> [--json]  Pay an approved x402 request; spends the approval
   approve <id> [--code <code>] Approve a pending request; --code needs no TTY
   cancel <id> [--json]         Cancel a pending request; signs nothing
   pending [--json]             List open approval requests

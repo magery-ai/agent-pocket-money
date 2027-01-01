@@ -1,7 +1,7 @@
 import { readRows } from '../ledger/append.mjs';
 import { fold } from '../ledger/fold.mjs';
 import { withLock } from '../ledger/lock.mjs';
-import { approvePending, deletePending, isExpired, listPending, openPending } from '../ledger/pending.mjs';
+import { approvePending, deletePending, isExpired, listPending, openPending, pendingKind } from '../ledger/pending.mjs';
 import { loadPolicy } from '../policy/load.mjs';
 import { UsageError } from '../shared/errors.mjs';
 import { confirmAmount } from './approve-amount.mjs';
@@ -9,6 +9,7 @@ import { clusterMismatch } from './send-errors.mjs';
 
 /** @typedef {import('../cli/render/approve.mjs').ApproveView} ApproveView */
 /** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
+/** @typedef {import('../ledger/pending.mjs').PendingKind} PendingKind */
 
 /**
  * Approve one pending request (§11.2). The lock is taken first; expired files
@@ -20,7 +21,7 @@ import { clusterMismatch } from './send-errors.mjs';
  *
  * @param {{ home: string, id: string, prompt?: (view: ApproveView) => Promise<string>, code?: string,
  *   now?: Date, cluster: Cluster }} args
- * @returns {Promise<{ id: string, approved: true, cluster: Cluster }>}
+ * @returns {Promise<{ id: string, approved: true, cluster: Cluster, kind: PendingKind }>}
  */
 export async function approveRequest({ home, id, prompt, code, now = new Date(), cluster }) {
   return withLock(home, async () => {
@@ -37,7 +38,7 @@ export async function approveRequest({ home, id, prompt, code, now = new Date(),
     }
 
     approvePending(home, row.id, now);
-    return { id: row.id, approved: /** @type {true} */ (true), cluster: row.cluster };
+    return { id: row.id, approved: /** @type {true} */ (true), cluster: row.cluster, kind: pendingKind(row) };
   });
 }
 

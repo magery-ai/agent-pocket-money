@@ -1,11 +1,12 @@
 import { spentToday } from '../ledger/fold.mjs';
+import { pendingKind } from '../ledger/pending.mjs';
 import { formatAmount, normalizeAmount, parseAmount } from '../shared/amount.mjs';
 import { UsageError } from '../shared/errors.mjs';
 
 /** @typedef {import('../cli/render/approve.mjs').ApproveView} ApproveView */
 /** @typedef {import('../ledger/fold.mjs').ByAsset} ByAsset */
 /** @typedef {import('../ledger/pending.mjs').PendingRequest} PendingRequest */
-/** @typedef {import('../ledger/schema.mjs').SignedRow} SignedRow */
+/** @typedef {import('../ledger/fold.mjs').TermsRow} TermsRow */
 /** @typedef {import('../policy/load.mjs').AssetLimits} AssetLimits */
 /** @typedef {import('../policy/load.mjs').Policy} Policy */
 
@@ -18,7 +19,7 @@ const DECIMALS = { SOL: 9, ETH: 18, USDC: 6 };
  * accept only the exact normalized value. A mismatch throws before anything is
  * written. `--code` skips this module entirely.
  *
- * @param {{ row: PendingRequest, prompt?: (view: ApproveView) => Promise<string>, policy: Policy, byAsset: ByAsset, openRows: SignedRow[] }} args
+ * @param {{ row: PendingRequest, prompt?: (view: ApproveView) => Promise<string>, policy: Policy, byAsset: ByAsset, openRows: TermsRow[] }} args
  * @returns {Promise<void>}
  */
 export async function confirmAmount({ row, prompt, policy, byAsset, openRows }) {
@@ -35,6 +36,7 @@ export async function confirmAmount({ row, prompt, policy, byAsset, openRows }) 
     remainingToday: formatAmount(remaining, decimals),
     expiresAt: row.expiresAt,
     notes: notesFor(openRows, row.cluster, row.network, row.asset, decimals),
+    ...(pendingKind(row) === 'x402' ? { url: row.url, method: row.method } : {}),
   };
   const typed = (await ask(prompt, view)).trim();
   if (!matches(normalizeOrNull(typed, decimals), row.amount)) throw mismatch(row.id);
@@ -54,11 +56,12 @@ async function ask(prompt, view) {
 }
 
 /**
- * One §8.1 note per open `signed` row on the request's own network and asset,
- * in fold order. Rows elsewhere do not change the printed remaining limit, so
- * they would only mislead.
+ * One §8.1 note per open terms row on the request's own network and asset, in fold
+ * order. A send points at `status`, which can resolve it; an x402 payment names the
+ * instant it stops being money, because no chain lookup will ever answer for it.
+ * Rows elsewhere do not change the printed remaining limit, so they would mislead.
  *
- * @param {SignedRow[]} openRows
+ * @param {TermsRow[]} openRows
  * @param {string} cluster
  * @param {string} network
  * @param {string} asset
@@ -70,6 +73,9 @@ function notesFor(openRows, cluster, network, asset, decimals) {
     .filter((row) => row.network === network && row.asset === asset && row.cluster === cluster)
     .map((row) => {
       const amount = formatAmount(parseAmount(row.amount, decimals), decimals);
+      if (row.type === 'x402') {
+        return `note: 1 unresolved x402 payment holds ${amount} of today's limit; expires ${row.validBefore}`;
+      }
       return `note: 1 unresolved send holds ${amount} of today's limit; run \`status ${row.hash}\``;
     });
 }

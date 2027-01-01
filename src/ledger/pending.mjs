@@ -1,23 +1,35 @@
 import { readdirSync, readFileSync, rmSync } from 'node:fs';
 import { isCluster } from '../net/cluster.mjs';
-import { ApprovalUnusable, UsageError } from '../shared/errors.mjs';
+import { UsageError } from '../shared/errors.mjs';
 import { isUlid, newCode } from '../shared/id.mjs';
-import { intentHash } from '../shared/json.mjs';
 import { pendingDir, pendingPath } from '../shared/paths.mjs';
+import { assertPending, pendingFileHash, pendingKind, unusable } from './pending-shape.mjs';
 import { writePending } from './pending-write.mjs';
 
-/** @typedef {'solana' | 'base'} Network @typedef {'SOL' | 'ETH' | 'USDC'} Asset @typedef {'allowlist' | 'auto' | 'confirm'} PolicyMode */
-/** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
-/** @typedef {{ v: 1, id: string, createdAt: string, expiresAt: string, cluster: Cluster, network: Network,
- * asset: Asset, to: string, amount: string, feeEstimate: string, feeAsset: Asset,
- * policyMode: PolicyMode, intentHash: string, code: string, approvedAt?: string }} PendingRequest */
-/** @typedef {Omit<PendingRequest, 'cluster'> & { cluster?: Cluster }} PendingFile */
+/** @typedef {import('./pending-shape.mjs').Asset} Asset */
+/** @typedef {import('./pending-shape.mjs').Cluster} Cluster */
+/** @typedef {import('./pending-shape.mjs').PendingFile} PendingFile */
+/** @typedef {import('./pending-shape.mjs').PendingIntent} PendingIntent */
+/** @typedef {import('./pending-shape.mjs').PendingKind} PendingKind */
+/** @typedef {import('./pending-shape.mjs').PendingRequest} PendingRequest */
+/** @typedef {import('./pending-shape.mjs').PolicyMode} PolicyMode */
+/** @typedef {import('./pending-shape.mjs').X402Request} X402Request */
+
+export { pendingKind };
 
 const TTL_MS = 15 * 60 * 1000;
-const HASH = /^[0-9a-f]{64}$/; const CODE = /^[0-9A-HJKMNP-TV-Z]{6}$/;
 
-/** @param {string} home @param {{ id: string, now: Date, intent: { cluster: Cluster, network: Network, asset: Asset, to: string, amount: string }, feeEstimate: string, feeAsset: Asset, policyMode: PolicyMode }} input @returns {PendingRequest} */
-export function createPending(home, { id, now, intent, feeEstimate, feeAsset, policyMode }) {
+/**
+ * Write one approval request. A `request` makes it an x402 one and adds that endpoint to
+ * the file; without it the file is exactly what 0.3.x wrote, so an older binary still
+ * reads a send and every existing `intentHash` stays valid.
+ *
+ * @param {string} home
+ * @param {{ id: string, now: Date, intent: PendingIntent, feeEstimate: string,
+ *   feeAsset: Asset, policyMode: PolicyMode, request?: X402Request }} input
+ * @returns {PendingRequest}
+ */
+export function createPending(home, { id, now, intent, feeEstimate, feeAsset, policyMode, request }) {
   if (!isUlid(id)) throw new UsageError('usage', `usage: request id "${id}" is not a ULID`, { id });
   if (!isCluster(intent.cluster)) {
     throw new UsageError('usage', 'usage: pending request needs cluster "testnet" or "mainnet"', {
@@ -27,13 +39,22 @@ export function createPending(home, { id, now, intent, feeEstimate, feeAsset, po
   /** @type {PendingRequest} */
   const row = {
     v: 1, id, createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + TTL_MS).toISOString(),
-    cluster: intent.cluster, network: intent.network, asset: intent.asset, to: intent.to, amount: intent.amount,
-    feeEstimate, feeAsset, policyMode, intentHash: intentHash(intent), code: newCode(),
+    cluster: intent.cluster, network: intent.network, asset: intent.asset, to: intent.to,
+    amount: intent.amount, feeEstimate, feeAsset, policyMode, code: newCode(),
+    intentHash: pendingFileHash(intent, request),
+    ...(request === undefined ? {} : {
+      kind: request.kind, host: request.host, url: request.url, method: request.method,
+    }),
   };
   writePending(home, row); return row;
 }
 
-/** @param {string} home @param {string} id @returns {PendingRequest} */
+/**
+ * Read one request by id. Reading never writes: a file from an older release keeps its
+ * bytes, and one that fails the shape throws instead of half-working.
+ *
+ * @param {string} home @param {string} id @returns {PendingRequest}
+ */
 export function readPending(home, id) {
   if (!isUlid(id)) throw unusable(String(id), 'id');
   let text;
@@ -85,10 +106,18 @@ export function deletePending(home, id) {
   if (isUlid(id)) rmSync(pendingPath(home, id), { force: true });
 }
 
-/** @param {string} home @param {string} hash @param {Cluster} cluster @param {Date} [now] @returns {PendingRequest | null} */
-export function findPendingByIntentHash(home, hash, cluster, now = new Date()) {
+/**
+ * The open request for one intent, within one kind. The hash already separates the kinds,
+ * and asking for one says what the caller is about to do with the answer, so a hand-edited
+ * file cannot make `send` reuse a pay request or `pay` reuse a send.
+ *
+ * @param {string} home @param {string} hash @param {Cluster} cluster @param {Date} [now]
+ * @param {PendingKind} [kind] @returns {PendingRequest | null}
+ */
+export function findPendingByIntentHash(home, hash, cluster, now = new Date(), kind = 'send') {
   for (const row of listPending(home)) {
-    if (row.intentHash === hash && row.cluster === cluster && !isExpired(row, now)) return row;
+    if (row.intentHash !== hash || row.cluster !== cluster || isExpired(row, now)) continue;
+    if (pendingKind(row) === kind) return row;
   }
   return null;
 }
@@ -109,35 +138,5 @@ export function openPending(home, id, now) {
   if (isExpired(row, now)) throw unusable(id, 'expired'); return row;
 }
 
-/** @param {unknown} value @param {string} id @returns {asserts value is PendingFile} */
-function assertPending(value, id) {
-  if (!isRecord(value)) throw unusable(id, 'shape');
-  if (value.v !== 1 || !isUlid(value.id) || value.id !== id) throw unusable(id, 'id');
-  if (!isTime(value.createdAt) || !isTime(value.expiresAt)) throw unusable(id, 'time');
-  if (value.cluster !== undefined && !isCluster(value.cluster)) throw unusable(id, 'cluster');
-  if (!isNetwork(value.network) || !isAsset(value.asset) || !isAsset(value.feeAsset)) throw unusable(id, 'asset');
-  if (!isText(value.to) || !isText(value.amount) || !isText(value.feeEstimate)) throw unusable(id, 'terms');
-  if (!isMode(value.policyMode)) throw unusable(id, 'mode');
-  if (typeof value.intentHash !== 'string' || !HASH.test(value.intentHash)) throw unusable(id, 'hash');
-  if (typeof value.code !== 'string' || !CODE.test(value.code)) throw unusable(id, 'code');
-  if (value.approvedAt !== undefined && !isTime(value.approvedAt)) throw unusable(id, 'approvedAt');
-}
-
-/** @param {unknown} value @returns {value is Record<string, unknown>} */
-function isRecord(value) { return typeof value === 'object' && value !== null && !Array.isArray(value); }
-/** @param {unknown} value @returns {value is Network} */
-function isNetwork(value) { return value === 'solana' || value === 'base'; }
-/** @param {unknown} value @returns {value is Asset} */
-function isAsset(value) { return value === 'SOL' || value === 'ETH' || value === 'USDC'; }
-/** @param {unknown} value @returns {value is PolicyMode} */
-function isMode(value) { return value === 'allowlist' || value === 'auto' || value === 'confirm'; }
-/** @param {unknown} value @returns {value is string} */
-function isText(value) { return typeof value === 'string' && value.length > 0; }
-/** @param {unknown} value @returns {value is string} */
-function isTime(value) { return typeof value === 'string' && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString() === value; }
 /** @param {PendingRequest} a @param {PendingRequest} b @returns {number} */
 function compareIds(a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; }
-/** @param {string} id @param {string} cause @returns {ApprovalUnusable} */
-function unusable(id, cause) {
-  return new ApprovalUnusable('approval-unusable', `unusable: approval request "${id}" is unknown, expired, or malformed`, { id, cause });
-}

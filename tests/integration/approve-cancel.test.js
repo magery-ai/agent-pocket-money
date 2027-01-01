@@ -174,7 +174,7 @@ test('approveRequest shows the remaining limit plus one R20 note per same-asset 
     prompt: async (view) => { captured = view; return '1.25'; },
   });
 
-  assert.deepEqual(result, { id: ID_A, approved: true, cluster: 'testnet' });
+  assert.deepEqual(result, { id: ID_A, approved: true, cluster: 'testnet', kind: 'send' });
   assert.ok(captured);
   assert.equal(captured.cluster, 'testnet');
   assert.equal(captured.remainingToday, '4.5');
@@ -201,7 +201,7 @@ test('approveRequest normalizes the typed amount and never signs', async () => {
     home, id: ID_A, now: NOW, cluster: 'testnet', prompt: async () => '1.2500',
   });
 
-  assert.deepEqual(result, { id: ID_A, approved: true, cluster: 'testnet' });
+  assert.deepEqual(result, { id: ID_A, approved: true, cluster: 'testnet', kind: 'send' });
   assert.equal(readPending(home, ID_A).approvedAt, NOW.toISOString());
   assert.equal(readRows(home).length, 0);
   assert.equal(existsSync(lockPath(home)), false);
@@ -289,7 +289,7 @@ test('approveRequest approves with the pending code and never prompts', async ()
     prompt: async () => { prompted = true; return '1.25'; },
   });
 
-  assert.deepEqual(result, { id: ID_A, approved: true, cluster: 'testnet' });
+  assert.deepEqual(result, { id: ID_A, approved: true, cluster: 'testnet', kind: 'send' });
   assert.equal(prompted, false);
   assert.equal(readPending(home, ID_A).approvedAt, NOW.toISOString());
   assert.equal(readRows(home).length, 0);
@@ -329,7 +329,7 @@ test('approveRequest lazily unlinks expired requests and refuses an unknown id',
   const result = await approveRequest({
     home, id: ID_A, now: NOW, cluster: 'testnet', prompt: async () => '1.25',
   });
-  assert.deepEqual(result, { id: ID_A, approved: true, cluster: 'testnet' });
+  assert.deepEqual(result, { id: ID_A, approved: true, cluster: 'testnet', kind: 'send' });
   assert.equal(existsSync(pendingPath(home, ID_B)), false);
   assert.equal(existsSync(pendingPath(home, ID_A)), true);
 

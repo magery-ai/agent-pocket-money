@@ -40,10 +40,12 @@ honestly.
 
 `ledger.jsonl` contains signed, broadcastable transactions. Treat it as
 sensitive as a key file: `0600`, never committed, never shared, never printed
-raw. It is gitignored in the repository.
+raw. It is gitignored in the repository. An `x402` row is the exception on purpose:
+it stores the terms of a payment and never the signed authorization, so a `pay` adds
+nothing replayable to the file.
 
 In `allowlist` mode this file is the allowlist, so removing a payee means appending
-to it, not editing it: `revoke <address>` writes one `revoked` row per open send to
+to it, not editing it: `revoke <address>` writes one `revoked` row per open payment to
 that payee on the active cluster. It recalls nothing that already landed, and the
 chain is never asked about a revoked row again — the command prints the hash so the
 human can check it with `status <hash>`.
@@ -52,7 +54,9 @@ human can check it with `status <hash>`.
 
 In `confirm` mode an approval is bound to one exact intent:
 
-- `intentHash` covers network, asset, recipient and amount.
+- `intentHash` covers network, asset, recipient and amount. For an x402 request it
+  also covers `<METHOD> <canonical url>`, so a pay intent cannot collide with a send of
+  the same terms and an approval cannot be spent on another endpoint.
 - The approval is single-use and cannot be replayed for different terms.
 - It cannot be pre-issued for an amount the agent fills in later.
 - `agent-pocket-money approve` never signs and never broadcasts; it only marks
@@ -71,3 +75,30 @@ A transaction that may have reached the network is `unknown` (exit `5`), not
 failed. Re-broadcast the identical bytes of the open row and read
 `agent-pocket-money status <hash>`. Never build a fresh transaction while a
 signed row is open.
+
+## x402 payments
+
+`pay` signs an EIP-3009 authorization or a partially signed SPL transfer and hands it
+to the seller, who broadcasts it. That payload is a bearer instrument until its
+`validBefore`: whoever holds it can spend it. It is never written and never printed —
+not in `ledger.jsonl`, not in a pending request file, not in stdout, not in `--json`,
+not in an error detail. The ledger row keeps the terms (network, asset, amount, payee,
+host, url, expiry) and nothing replayable, which is why an x402 row has no transaction
+hash of our own: we never submitted one.
+
+- The consent is bound to a method, a canonical url and a price. A query or fragment is
+  dropped before the seller is contacted, so a secret carried in a url cannot be echoed
+  by a refusal or read out of a request file.
+- The body is not a money term: two POSTs to one url are the same approval. A body is
+  what you bought, not what you agreed to pay for.
+- A redirect is refused instead of followed, at the quote and after the payment. A
+  redirect changes who is being paid, and the human approved a host.
+- A `settled` outcome is the seller's word; the hash is the one the seller reported. An
+  unanswered payment stays open until `validBefore` and then expires — it is never sent
+  a second time.
+- The seller's settlement text is bounded before it is kept: non-printable characters
+  become `?`, the line is trimmed, and 128 characters is the most APM stores or prints.
+  A `PAYMENT-RESPONSE` header cannot smuggle a second `tx:` line into a receipt, a ledger
+  row that `history` would replay as two rows, or an ANSI escape into your terminal. The
+  response body is the exception, printed unchanged because it is what the payment bought,
+  capped at 1 MiB and never written to the ledger.

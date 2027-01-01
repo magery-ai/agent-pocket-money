@@ -37,7 +37,10 @@ and approval boundary. The wallet is deliberately small, so a loss bounded by
 the policy caps and the wallet balance is the designed worst case, not a
 vulnerability.
 
-Out of scope: defects in the pinned upstream SDKs (report those upstream); a
+Out of scope: defects in the pinned upstream SDKs (report those upstream) — an
+advisory against a pinned SDK or one of its transitive dependencies is filed
+upstream, and the inherited `ws` advisories are recorded in the changelog and
+cleared here by the exact `viem` pin; a
 same-user shell process that can read the key files or rewrite the policy file;
 and the documented limitations — Windows is unsupported, there is no
 backup, and a stuck Base nonce is cleared manually.
@@ -89,6 +92,14 @@ unpublished document.
    reported as unknown (exit `5`), never as failure. The wallet re-broadcasts
    the identical bytes of the open row; it never rebuilds a transaction while a
    signed row is open.
+7. **x402 payments.** A signed x402 authorization is a bearer instrument: whoever
+   holds it can spend it until its `validBefore`. It is never stored and never
+   printed — not in `ledger.jsonl`, not in a pending request file, not in stdout,
+   not in `--json`, not in an error message. The ledger records the terms of the
+   payment (network, asset, amount, payee, endpoint, expiry) and nothing that can
+   be replayed. The seller broadcasts and pays the fee, so a `pay` reserves no fee
+   and the daily limit counts the amount alone; an unanswered payment holds that
+   amount until `validBefore` and then expires rather than being sent twice.
 
 Keys are separate per cluster under `keys/<cluster>/<network>.key`, and a
 testnet key is never used for mainnet. One shared limit block applies to

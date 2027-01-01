@@ -1,18 +1,19 @@
 import { readRows } from '../ledger/append.mjs';
-import { fold } from '../ledger/fold.mjs';
+import { fold, isTerms } from '../ledger/fold.mjs';
 import { redactRow } from '../shared/json.mjs';
 
 /** @typedef {import('../ledger/schema.mjs').Row} Row */
 /** @typedef {import('../ledger/schema.mjs').SignedRow} SignedRow */
+/** @typedef {import('../ledger/schema.mjs').X402Row} X402Row */
 /** @typedef {'solana' | 'base'} Network */
 /** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
 
 /**
  * The read-only `history` op (§8.1, §11.3): ledger rows oldest first, with no
  * lock, no resolution and no chain call. Rows belong to the active cluster
- * unless `allClusters`; a resolution row inherits the cluster of the signed
- * row it references. `--network`/`--asset` match a signed row's own fields or,
- * a resolution row, the signed row it references; a filtered resolution row
+ * unless `allClusters`; a resolution row inherits the cluster of the terms row
+ * it references. `--network`/`--asset` match a terms row's own fields or, a
+ * resolution row, the terms row it references; a filtered resolution row
  * with no reference is dropped. `--unresolved` keeps only rows the fold still
  * sees as open. Every row leaves without `raw`.
  *
@@ -24,9 +25,9 @@ export function listHistory({
   home, cluster, allClusters = false, network, asset, unresolved = false, now = new Date(),
 }) {
   const rows = readRows(home);
-  /** @type {Map<string, SignedRow>} */
-  const signedById = new Map();
-  for (const row of rows) if (row.type === 'signed') signedById.set(row.id, row);
+  /** @type {Map<string, SignedRow | X402Row>} */
+  const termsById = new Map();
+  for (const row of rows) if (isTerms(row)) termsById.set(row.id, row);
   const stateOf = unresolved ? fold(rows, now, cluster).stateOf : null;
   const filtering = network !== undefined || asset !== undefined;
 
@@ -34,9 +35,9 @@ export function listHistory({
   const selected = [];
   for (const row of rows) {
     if (unresolved && stateOf !== null) {
-      if (row.type !== 'signed' || stateOf.get(row.id) !== 'open') continue;
+      if (!isTerms(row) || stateOf.get(row.id) !== 'open') continue;
     }
-    const terms = row.type === 'signed' ? row : signedById.get(row.ref);
+    const terms = isTerms(row) ? row : termsById.get(row.ref);
     if (filtering) {
       if (terms === undefined) continue;
       if (network !== undefined && terms.network !== network) continue;
@@ -56,10 +57,10 @@ export function listHistory({
 
 /**
  * @param {Row} row
- * @param {SignedRow | undefined} signed
+ * @param {SignedRow | X402Row | undefined} terms
  * @returns {Row}
  */
-function withCluster(row, signed) {
-  if (row.type === 'signed' || signed === undefined) return row;
-  return /** @type {Row} */ (/** @type {unknown} */ ({ ...row, cluster: signed.cluster }));
+function withCluster(row, terms) {
+  if (isTerms(row) || terms === undefined) return row;
+  return /** @type {Row} */ (/** @type {unknown} */ ({ ...row, cluster: terms.cluster }));
 }

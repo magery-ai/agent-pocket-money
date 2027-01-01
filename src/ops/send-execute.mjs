@@ -1,6 +1,6 @@
 import { readRows } from '../ledger/append.mjs';
 import { fold } from '../ledger/fold.mjs';
-import { openPending } from '../ledger/pending.mjs';
+import { openPending, pendingKind } from '../ledger/pending.mjs';
 import { resolveLocked } from '../ledger/resolve.mjs';
 import { loadPolicy } from '../policy/load.mjs';
 import { formatAmount, parseAmount } from '../shared/amount.mjs';
@@ -16,6 +16,7 @@ import {
   normalizePending,
   notApproved,
   tooManyOpenRows,
+  wrongCommand,
 } from './send-errors.mjs';
 import { lockedWithCluster } from './send-result.mjs';
 import { replayConsumed } from './send-replay.mjs';
@@ -29,7 +30,7 @@ import { readKeyHex, termsFor } from './send-terms.mjs';
 /** @typedef {import('./send-sign.mjs').SendResult} SendResult */
 /** @typedef {import('./send-terms.mjs').Terms} Terms */
 
-/** At most three open `signed` rows per network (design §7 invariant 11). */
+/** At most three open rows per network, of either kind (design §7 invariant 11). */
 const OPEN_ROW_LIMIT = 3;
 
 /**
@@ -52,6 +53,7 @@ export async function executeSend({ home, id, network, adapters, now = new Date(
     /** @type {import('../ledger/pending.mjs').PendingRequest | undefined} */ let open;
     if (consumed === undefined) {
       open = openPending(home, id, now);
+      if (pendingKind(open) === 'x402') throw wrongCommand(id, 'pay');
       if (open.cluster !== cluster) throw clusterMismatch(open.cluster, cluster, id);
     } else if (consumed.cluster !== cluster) {
       throw clusterMismatch(consumed.cluster, cluster, id);

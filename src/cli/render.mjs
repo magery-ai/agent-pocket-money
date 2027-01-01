@@ -7,6 +7,7 @@ export { renderExportHuman, renderExportJson } from './render/export.mjs';
 export { renderHistoryHuman, renderHistoryJson } from './render/history.mjs';
 export { renderInstallHuman, renderUninstallHuman } from './render/install.mjs';
 export { renderPendingHuman, renderPendingJson } from './render/pending.mjs';
+export { renderPayHuman, renderPayJson } from './render/pay.mjs';
 export { renderPolicyHuman, renderPolicyJson } from './render/policy.mjs';
 export { renderRevokeHuman, renderRevokeJson } from './render/revoke.mjs';
 export { renderSendHuman, renderSendJson } from './render/send.mjs';

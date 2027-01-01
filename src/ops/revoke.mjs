@@ -1,5 +1,5 @@
 import { appendRow, readRows } from '../ledger/append.mjs';
-import { fold } from '../ledger/fold.mjs';
+import { fold, isTerms } from '../ledger/fold.mjs';
 import { withLock } from '../ledger/lock.mjs';
 import { revokedRow } from '../ledger/schema.mjs';
 import { UsageError } from '../shared/errors.mjs';
@@ -10,23 +10,34 @@ import { adapterFor } from './send-terms.mjs';
 /** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
 /** @typedef {{ solana: ChainAdapter, base: ChainAdapter }} Adapters */
 /** @typedef {import('../ledger/schema.mjs').Network} Network */
-/** @typedef {{ id: string, ref: string, to: string, network: Network, hash: string }} Match */
-/** @typedef {{ cluster: Cluster, network: Network | 'both', to: string, revoked: number, ids: string[], refs: string[], hashes: string[] }} RevokeView */
+/** @typedef {'signed' | 'x402'} TermsType */
+/**
+ * @typedef {{ id: string, ref: string, to: string, network: Network, type: TermsType,
+ *   hash: string | null }} Match
+ */
+/**
+ * @typedef {{ cluster: Cluster, network: Network | 'both', to: string, revoked: number,
+ *   ids: string[], refs: string[], types: TermsType[], hashes: Array<string | null> }} RevokeView
+ */
 
 /**
  * `revoke <address>`: the append-only way to take a payee back out of the
- * allowlist. Every `open` signed row on the active cluster whose canonical `to`
- * equals the address gets one `revoked` resolution row, so `knownPayees` drops the
- * payee and the next payment asks a human again. A row that is already settled,
- * failed, expired or revoked is history and stays exactly as it is: nothing is
- * signed, nothing is broadcast, no row is rewritten. Read, fold and append share
- * one state lock, so a concurrent send cannot interleave.
+ * allowlist. Every `open` row that commits money on the active cluster — a `signed`
+ * send or an `x402` payment — whose canonical `to` equals the address gets one
+ * `revoked` resolution row, so `knownPayees` drops the payee and the next payment
+ * asks a human again. A row that is already settled, failed, expired or revoked is
+ * history and stays exactly as it is: nothing is signed, nothing is broadcast, no
+ * row is rewritten. Read, fold and append share one state lock, so a concurrent
+ * send cannot interleave.
  *
- * Two consequences of the append-only shape are deliberate. A `revoked` row leaves
- * `fold`'s open set, so the send stops reserving today's `maxPerDay` and stops
- * counting toward the three open rows; and the chain is never asked about it again,
- * so a transfer that did land stays landed. That is why the view carries the hash:
- * `status <hash>` is the only way left to find out.
+ * Two consequences of the append-only shape are deliberate, and they are the same two
+ * for both row kinds. A `revoked` row leaves `fold`'s open set, so it stops reserving
+ * today's `maxPerDay` and stops counting toward the three open rows; and the chain is
+ * never asked about it again, so a transfer that did land stays landed and a payment
+ * the seller still holds stays redeemable until `validBefore`. That is why the view
+ * carries the hash where one exists: `status <hash>` is the only way left to find out.
+ * An `x402` row has no hash at all — this wallet broadcast nothing — so its `hash` is
+ * `null` and the printed line says so rather than inventing a lookup to run.
  *
  * @param {{ home: string, address: string, network?: string, adapters: Adapters,
  *   now?: Date, cluster: Cluster }} args
@@ -40,14 +51,15 @@ export async function revoke({ home, address, network, adapters, now = new Date(
     /** @type {Match[]} */
     const matches = [];
     for (const row of rows) {
-      if (row.type !== 'signed' || row.cluster !== cluster) continue;
+      if (!isTerms(row) || row.cluster !== cluster) continue;
       if (canonical[row.network] === undefined || row.to !== canonical[row.network]) continue;
       if (stateOf.get(row.id) !== 'open') continue;
       matches.push({
-        id: newUlid(now), ref: row.id, to: row.to, network: row.network, hash: row.hash,
+        id: newUlid(now), ref: row.id, to: row.to, network: row.network,
+        type: row.type, hash: row.type === 'signed' ? row.hash : null,
       });
     }
-    if (matches.length === 0) throw noOpenSend(address, cluster, network);
+    if (matches.length === 0) throw noOpenPayment(address, cluster, network);
     for (const match of matches) {
       appendRow(home, revokedRow({
         id: match.id, ts: now.toISOString(), ref: match.ref, reason: 'manual',
@@ -114,6 +126,7 @@ function view(cluster, matches, address) {
     revoked: matches.length,
     ids: matches.map((match) => match.id),
     refs: matches.map((match) => match.ref),
+    types: matches.map((match) => match.type),
     hashes: matches.map((match) => match.hash),
   };
 }
@@ -124,11 +137,12 @@ function view(cluster, matches, address) {
  * @param {string | undefined} network
  * @returns {UsageError}
  */
-function noOpenSend(address, cluster, network) {
+function noOpenPayment(address, cluster, network) {
   const scope = network === undefined ? ` on ${cluster}` : ` for ${network} on ${cluster}`;
   return new UsageError(
     'usage',
-    `usage: no open send to ${address}${scope}; run: agent-pocket-money history --unresolved`,
+    `usage: no open payment to ${address}${scope};`
+    + ' run: agent-pocket-money history --unresolved',
     { address, cluster, ...(network === undefined ? {} : { network }) },
   );
 }

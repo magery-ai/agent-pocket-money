@@ -54,5 +54,8 @@ export class TooManyRequests extends TypedError {}
 /** The broadcast outcome is unknown; the row stays `signed`. */
 export class UnknownOutcome extends TypedError {}
 
+/** The seller's offer is not one this wallet pays; nothing was signed. */
+export class OfferRefused extends TypedError {}
+
 /** A bug in this tool. */
 export class InternalError extends TypedError {}

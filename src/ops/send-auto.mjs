@@ -18,7 +18,7 @@ import { readKeyHex, termsFor } from './send-terms.mjs';
 /** @typedef {import('./send-terms.mjs').Terms} Terms */
 /** @typedef {import('../policy/load.mjs').PolicyMode} PolicyMode */
 
-/** At most three open `signed` rows per network (design §7 invariant 11). */
+/** At most three open rows per network, of either kind (design §7 invariant 11). */
 const OPEN_ROW_LIMIT = 3;
 
 /**

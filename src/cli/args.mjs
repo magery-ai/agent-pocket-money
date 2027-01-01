@@ -10,6 +10,7 @@ export {
   assertNetwork,
   validateImportArgs,
   validateExportArgs,
+  validatePayArgs,
   validateReceiveArgs,
   validateRevokeArgs,
   validateSendArgs,
@@ -21,8 +22,8 @@ function emptyFlags() {
   return {
     help: false, version: false, debug: false, json: false, unresolved: false, dryRun: false,
     allClusters: false, network: undefined, asset: undefined, to: undefined, amount: undefined,
-    request: undefined, keyFile: undefined, out: undefined, agent: undefined, code: undefined,
-    cluster: undefined,
+    request: undefined, method: undefined, body: undefined, keyFile: undefined, out: undefined,
+    agent: undefined, code: undefined, cluster: undefined,
   };
 }
 

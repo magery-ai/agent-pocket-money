@@ -4,6 +4,7 @@ import {
   parseArgs,
   validateImportArgs,
   validateExportArgs,
+  validatePayArgs,
   validateReceiveArgs,
   validateRevokeArgs,
   validateSendArgs,
@@ -278,4 +279,85 @@ test('parseArgs gives --out a value and knows no --force for export', () => {
   assert.equal(parsed.flags.json, true);
   assert.throws(() => parseArgs(['export', '--network', 'base', '--out', './k', '--force']), UsageError);
   assert.throws(() => parseArgs(['export', '--network', 'base', '--out']), UsageError);
+});
+
+/**
+ * The url form of `pay`'s arguments, narrowed for the assertions that read a property off it.
+ *
+ * @param {string[]} argv @param {'testnet' | 'mainnet'} cluster
+ */
+function plain(argv, cluster = 'testnet') {
+  const args = validatePayArgs(parseArgs(['pay', ...argv]), cluster);
+  if (args.kind !== 'plain') throw new Error(`expected a url, got --request ${args.id}`);
+  return args;
+}
+
+test('pay takes one url and says what the request will be', () => {
+  assert.deepEqual(validatePayArgs(parseArgs(['pay', 'https://api.example.com/premium']), 'testnet'), {
+    kind: 'plain',
+    url: 'https://api.example.com/premium',
+    host: 'api.example.com',
+    method: 'GET',
+  });
+  assert.equal(plain(['https://API.example.com:443/a/b']).url,
+    'https://api.example.com/a/b', 'the canonical form is what is asked and what is stored');
+});
+
+test('pay drops a query and a fragment before the seller is asked', () => {
+  const args = plain(['https://api.example.com/x?q=1#frag']);
+  assert.equal(args.url, 'https://api.example.com/x');
+  assert.equal(JSON.stringify(args).includes('q=1'), false);
+});
+
+test('pay --method is upper-cased, and only GET or POST is a method here', () => {
+  assert.equal(plain(['https://a.test/x', '--method', 'post']).method, 'POST');
+  assertUsage(() => validatePayArgs(parseArgs(['pay', 'https://a.test/x', '--method', 'DELETE']), 'testnet'));
+  assertUsage(() => validatePayArgs(parseArgs(['pay', 'https://a.test/x', '--method', '']), 'testnet'));
+});
+
+test('pay --body needs a POST, because a priced GET is not this request', () => {
+  assertUsage(() => validatePayArgs(parseArgs(['pay', 'https://a.test/x', '--body', 'hello']), 'testnet'));
+  assert.equal(plain(['https://a.test/x', '--method', 'POST', '--body', 'hi']).body, 'hi');
+});
+
+test('pay needs a url or --request, and never both', () => {
+  assertUsage(() => validatePayArgs(parseArgs(['pay']), 'testnet'));
+  assertUsage(() => validatePayArgs(parseArgs(['pay', 'https://a.test/x', 'https://a.test/y']), 'testnet'));
+  assertUsage(() => validatePayArgs(parseArgs(['pay', '--request', '01J8Z', 'https://a.test/x']), 'testnet'));
+});
+
+test('pay --request carries an id and nothing else', () => {
+  assert.deepEqual(validatePayArgs(parseArgs(['pay', '--request', '01J8Z']), 'testnet'),
+    { kind: 'request', id: '01J8Z' });
+  for (const extra of [['--method', 'POST'], ['--body', 'x'], ['--method', 'GET']]) {
+    assertUsage(() => validatePayArgs(parseArgs(['pay', '--request', '01J8Z', ...extra]), 'testnet'));
+  }
+});
+
+test('pay refuses an endpoint its cluster may not use, before anything is read', () => {
+  assertUsage(() => validatePayArgs(parseArgs(['pay', 'http://api.example.com/x']), 'mainnet'));
+  assertUsage(() => validatePayArgs(parseArgs(['pay', 'http://example.com:8080/x']), 'testnet'));
+  assertUsage(() => validatePayArgs(parseArgs(['pay', 'ftp://api.example.com/x']), 'testnet'));
+  assertUsage(() => validatePayArgs(parseArgs(['pay', 'not a url']), 'testnet'));
+  assert.equal(plain(['http://localhost:8080/x']).host, 'localhost:8080');
+});
+
+test('pay never repeats the credentials of a url it refused', () => {
+  const url = 'https://user:hunter2@api.example.com/x';
+  assert.throws(() => validatePayArgs(parseArgs(['pay', url]), 'testnet'), (error) => {
+    assert.ok(error instanceof UsageError);
+    assert.equal(String(error.message).includes('hunter2'), false);
+    assert.equal(String(error.detail).includes('hunter2'), false);
+    return true;
+  });
+});
+
+test('parseArgs knows the pay flags and no others', () => {
+  const parsed = parseArgs(['pay', 'https://a.test/x', '--json', '--cluster', 'mainnet']);
+  assert.equal(parsed.command, 'pay');
+  assert.equal(parsed.flags.json, true);
+  assert.equal(parsed.flags.cluster, 'mainnet');
+  assert.throws(() => parseArgs(['pay', 'https://a.test/x', '--asset', 'USDC']), UsageError);
+  assert.throws(() => parseArgs(['pay', 'https://a.test/x', '--dry-run']), UsageError);
+  assert.throws(() => parseArgs(['pay', 'https://a.test/x', '--to', '0xabc']), UsageError);
 });

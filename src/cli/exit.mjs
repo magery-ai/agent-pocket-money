@@ -4,6 +4,7 @@ import {
   ChainError,
   InsufficientFunds,
   LockHeld,
+  OfferRefused,
   OpenRows,
   PolicyDenied,
   Reverted,
@@ -42,5 +43,6 @@ function codeOf(error) {
   if (error instanceof ApprovalRequired) return 11;
   if (error instanceof ApprovalUnusable) return 12;
   if (error instanceof TooManyRequests) return 13;
+  if (error instanceof OfferRefused) return 14;
   return 1;
 }

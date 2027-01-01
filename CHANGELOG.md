@@ -6,6 +6,109 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2027-01-01
+
+### Added
+
+- **`pay` — the wallet buys from an x402 endpoint.**
+  `agent-pocket-money pay <url>` reads the seller's `402 Payment Required` offer,
+  applies the same mode, the same `maxPerSend` and `maxPerDay`, the same balance
+  check and the same approval code as `send`, and then pays or asks.
+  `pay --request <id>` spends an approval the human already gave. `--method GET|POST`
+  and `--body <text>` (POST only) are the new surface; `https:` is required except
+  `http:` to `localhost` on testnet. The url is canonical before anything reads it, so
+  a query or a fragment never reaches the seller and one approval covers an endpoint
+  rather than a query string. The receipt prints the amount, the settlement hash the
+  seller reported, the HTTP status and the body you paid for.
+- **An x402 `exact` client written here, not imported.** No x402 SDK, no schema
+  library, no build step: `viem` signs the EIP-3009 authorization and `@solana/kit`
+  plus `@solana-program/token` build and partially sign the SPL transfer, and the two
+  compute-budget instructions are written out as bytes rather than pulled in. v2
+  headers only — `PAYMENT-REQUIRED`, `PAYMENT-SIGNATURE`, `PAYMENT-RESPONSE` — so a v1
+  offer is refused rather than translated. USDC on the four CAIP-2 networks of the two
+  clusters, `exact` scheme only.
+- **An `x402` ledger row.** It records the terms — network, asset, amount, payee,
+  host, url, `validBefore` — and never the signed authorization, which is a bearer
+  instrument. It reserves the amount against the daily limit like a `signed` send,
+  counts toward the three-open-rows bound, and makes its payee known to `allowlist`.
+  It resolves from the seller's answer, or expires at `validBefore` with
+  `x402-window-passed`; nothing is ever asked of a chain for it, because the
+  transaction is the seller's to broadcast.
+- **Exit code `14`, `OfferRefused`.** This seller's offer is not one this wallet
+  pays: another network or cluster, another asset or scheme, a domain that is not the
+  table's, a zero price, a redirect at the quote. Nothing was signed. The reason is a
+  machine token in the message and in `error.detail.reasons`. `14` never crosses a
+  signature: a `402` after the payment header was sent is `5`, not `14`.
+- `pending`, `approve` and `cancel` show x402 requests next to sends. A pending file
+  gains `kind` and, for an x402 one, the `host`, `url` and `method` the consent was
+  given for; a file written by 0.3.x has no kind and reads as a send, unchanged on
+  disk. `send --request` on an x402 request exits `12` naming `pay`, and the other way
+  round names `send`.
+
+### Fixed
+
+- **A payment is authorized for the window its chain actually honours.** `pay` applied
+  Solana's ninety-second ceiling to Base as well, so a seller offering ten minutes got an
+  authorization expiring in ninety seconds while the `accepted` this tool echoed back still
+  promised ten minutes: a facilitator settling between those two instants fails on chain and
+  reports a bug the seller cannot reproduce, and the paid request could outlive the signature it
+  was carrying. `src/x402/window.mjs` now takes the candidate's family — the EVM window is the
+  seller's `maxTimeoutSeconds` (an offer rule already refuses anything above 600 s), the SVM
+  window stays `min(maxTimeoutSeconds, 90)` because there the blockhash is the real bound — and
+  the ledger row and the payload are both written from it, so they expire at the same second. The
+  cost is stated where it belongs: an unanswered Base payment now reserves its amount against
+  `maxPerDay` for up to ten minutes instead of ninety seconds, which is the window the seller
+  asked for and the largest one this client accepts.
+- **An empty seller memo is no memo.** `extra.memo: ""` was copied into the Solana transaction as
+  zero bytes, so two payments of the same price to one seller on one blockhash compiled to the
+  same message and the second was a `duplicate_settlement` rather than a payment. An empty memo is
+  now treated as an absent one and APM writes its own 32 hex characters, as the reference client
+  does; a memo the seller meant is still used byte for byte, including a string of spaces.
+- **The money guards run again under the state lock.** `pay` priced an offer and checked
+  `maxPerSend`, `maxPerDay` and the balances *before* taking the lock, so an approved request
+  — which can sit for an hour — could sign a payment the policy no longer allows: another
+  command spending the day, or a human lowering the policy, left the stale quote payable.
+  `executePay` now reloads the policy from disk and re-runs the same `guardQuote` against the
+  live ledger and balances immediately before the row is appended, and it no longer accepts a
+  policy from its caller at all. A refusal is still `3`, `4` or `6` with the same messages,
+  nothing is signed, and the seller is not asked a second time: the price a human approved
+  stays the price from the first probe.
+- **A seller cannot write APM's output.** The transaction id and failure reason in a
+  `PAYMENT-RESPONSE` header are free text, and 0.4.0 copied them into `ledger.jsonl` and
+  onto stdout as they arrived: a newline in one of them added a line that reads like the
+  tool's own — a second `tx:` or a ledger row that never was — and an ESC opened the whole
+  ANSI CSI grammar to a machine you just paid. Both fields now pass through one rule at the
+  moment they are parsed: every non-printable code unit becomes `?`, the line is trimmed to
+  128 characters, and a transaction that had nothing but whitespace left in it is
+  `unknown` rather than an empty hash. `validate.mjs` refuses a resolution row whose
+  `hash`, `error` or `reason` breaks that rule, so the bound holds for rows written by any
+  path. A response body stays the seller's bytes: it is the thing you bought, and APM never
+  stores it.
+- **`revoke <address>` reaches an unanswered x402 payment.** A `pay` the seller never
+  answered leaves a row `open`, and an open row is what `allowlist` trusts, so the
+  only way to stop paying that endpoint was to wait out its window or change the mode.
+  `revoke` now closes an open `x402` row as it closes an open send, prints
+  `revoked payment <id>` for it, and drops the payee from the allowlist again. What it
+  cannot do is cancel the authorization already held by the seller: revoking removes
+  trust and releases the reservation, and the money can still leave until
+  `validBefore` — the same honest cost a revoked send already carries.
+
+### Security
+
+- **The `ws` advisories inherited from 0.3.12 leave the tree.** `npm audit
+  --omit=dev` went red after 0.3.12 shipped, on `GHSA-rx28-c24h-x234`,
+  `GHSA-w7p6-25gg-jppr`, `GHSA-8862-65x6-997w` and `GHSA-25qv-j4h4-x525`: memory
+  exhaustion and denial of service in `ws` 8.23.1 and 8.23.2, reached through the
+  pinned `viem` 2.58.13 and, for the same range, through `@solana/kit`'s websocket
+  subscription channel. Those are defects in an upstream SDK, so they belong
+  upstream; the fix taken here is the exact pin `viem` 2.58.19, which is what npm
+  names as the resolution, is one patch version, resolves `ws` to 8.23.4 and drops
+  the duplicate nested copy. The dependency set is still exactly four pinned
+  packages — nothing was added, and no `overrides` was written to hide a transitive
+  version. APM opens HTTP JSON-RPC and HTTPS REST and never a websocket, so the
+  advisories described a transport this tool does not use; that is context, not a
+  reason to leave the pin where it was.
+
 ## [0.3.12] - 2026-12-30
 
 ### Added

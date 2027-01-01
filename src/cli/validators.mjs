@@ -1,4 +1,5 @@
 import { UsageError } from '../shared/errors.mjs';
+import { validatePayArgs } from './validate-pay.mjs';
 import { assertNetwork, validateStatusArgs } from './validate-status.mjs';
 
 /** @typedef {'solana' | 'base'} Network */
@@ -7,7 +8,7 @@ import { assertNetwork, validateStatusArgs } from './validate-status.mjs';
 /** @typedef {{ command: string | null, positionals: string[], flags: Flags }} Parsed */
 /** @typedef {{ kind: 'plain', network: string, asset: string, to: string, amount: string, dryRun?: boolean } | { kind: 'request', id: string, network?: string }} SendArgs */
 
-export { assertNetwork, validateStatusArgs };
+export { assertNetwork, validateStatusArgs, validatePayArgs };
 
 /**
  * Plain send needs all four terms; `--request` takes its terms from the pending

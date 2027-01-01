@@ -20,6 +20,7 @@ import {
 import { appendRow, readRows } from '../../src/ledger/append.mjs';
 import { InternalError } from '../../src/shared/errors.mjs';
 import { ledgerPath } from '../../src/shared/paths.mjs';
+import { TEXT_MAX } from '../../src/shared/printable.mjs';
 
 /** Crockford base32 ULIDs: 26 characters, no I, L, O or U. */
 const ID_A = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
@@ -125,6 +126,38 @@ test('validateRow enforces the shared row shape', () => {
   const settled = settledRow({ ...resolutionFields(ID_B), hash: 'h2' });
   assert.throws(() => validateRow({ ...settled, ref: 'nope' }), InternalError);
   assert.throws(() => validateRow({ ...settled, type: 'failed' }), InternalError);
+});
+
+test('a resolution row keeps one printable line and a terms row keeps its bytes', () => {
+  /** @type {Record<string, unknown>} */
+  const base = { v: 1, id: ID_B, ts: TS, ref: ID_A };
+  const long = 'x'.repeat(TEXT_MAX + 1);
+  const hostile = [
+    { ...base, type: 'settled', hash: '0xabc\npaid: 99 USDC' },
+    { ...base, type: 'settled', hash: '0xabc\u001b[31m' },
+    { ...base, type: 'settled', hash: ` 0xabc` },
+    { ...base, type: 'settled', hash: '' },
+    { ...base, type: 'settled', hash: undefined },
+    { ...base, type: 'settled', hash: long },
+    { ...base, type: 'failed', error: 'reverted\r\nby node' },
+    { ...base, type: 'failed', error: long },
+    { ...base, type: 'expired', reason: 'blockhash\nexpired' },
+    { ...base, type: 'revoked', reason: 'manual\u0000' },
+  ];
+  for (const row of hostile) {
+    assert.throws(() => validateRow(row), InternalError, JSON.stringify(row));
+  }
+
+  assert.doesNotThrow(() => validateRow({ ...base, type: 'settled', hash: 'x'.repeat(TEXT_MAX) }));
+  assert.doesNotThrow(() => validateRow(settledRow({ ...resolutionFields(ID_B), hash: '0x9a2b' })));
+  assert.doesNotThrow(() => validateRow(failedRow({ ...resolutionFields(ID_B), error: 'reverted' })));
+  assert.doesNotThrow(() => validateRow(revokedRow({ ...resolutionFields(ID_B), reason: 'manual' })));
+
+  // The rule is for a printed line, not for stored bytes: a signed row keeps a whole
+  // transaction as base64, and it is long and never shown.
+  const bytes = Buffer.from('0a'.repeat(900), 'hex').toString('base64');
+  assert.doesNotThrow(() => validateRow(signedRow(signedFields({ hash: '0x9a2b', raw: bytes }))),
+    'a terms row is not a line');
 });
 
 test('appendRow creates a 0600 file, one newline-terminated line at a time', () => {

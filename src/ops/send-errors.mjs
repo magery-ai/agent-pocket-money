@@ -31,6 +31,21 @@ export function normalizePending(id, run) {
   }
 }
 
+/**
+ * A request whose approval belongs to the other command: an x402 request is not a
+ * transfer and a transfer is not an endpoint purchase. Running the wrong one would spend
+ * the consent, so this names the command that owns the request.
+ *
+ * @param {string} id
+ * @param {'pay' | 'send'} owner
+ * @returns {ApprovalUnusable}
+ */
+export function wrongCommand(id, owner) {
+  const run = `agent-pocket-money ${owner} --request ${id}`;
+  return new ApprovalUnusable('approval-unusable',
+    `approval-unusable: request ${id} is a ${owner} request; run \`${run}\``, { id, cause: 'kind' });
+}
+
 /** @param {string} id @returns {ApprovalUnusable} */
 export function notApproved(id) {
   return new ApprovalUnusable(
@@ -90,7 +105,7 @@ export function networkMismatch(id, network) {
 export function tooManyOpenRows(network, limit) {
   return new OpenRows(
     'open-rows',
-    `open-rows: three unresolved sends on ${network}; resolve one before signing`,
+    `open-rows: three unresolved payments on ${network}; resolve one before signing`,
     { network, limit },
   );
 }

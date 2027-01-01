@@ -25,16 +25,20 @@ export function canonicalJson(value) {
 }
 
 /**
- * Hash the four intent fields exactly as the pending file stores them.
+ * Hash the intent fields exactly as the pending file stores them, plus the
+ * `resource` of an x402 request when it has one (design: x402 §9).
  *
- * `to` and `amount` must already be canonical, and `asset` is the symbol
- * string; normalizing here would let two spellings share one hash (§6.3).
+ * `to` and `amount` must already be canonical, and `asset` is the symbol string;
+ * normalizing here would let two spellings share one hash (§6.3). The key is
+ * absent rather than empty for a send, so every hash written before x402 exists
+ * still matches the file that holds it.
  *
- * @param {{network: string, asset: string, to: string, amount: string}} intent
+ * @param {{network: string, asset: string, to: string, amount: string, resource?: string}} intent
  * @returns {string} lowercase sha256 hex
  */
-export function intentHash({ network, asset, to, amount }) {
-  const json = canonicalJson({ network, asset, to, amount });
+export function intentHash({ network, asset, to, amount, resource }) {
+  const terms = { network, asset, to, amount };
+  const json = canonicalJson(resource === undefined ? terms : { ...terms, resource });
   return createHash('sha256').update(json).digest('hex');
 }
 

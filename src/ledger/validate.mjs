@@ -1,7 +1,11 @@
 import { isCluster } from '../net/cluster.mjs';
 import { parseAmount } from '../shared/amount.mjs';
 import { utcDay } from '../shared/clock.mjs';
-import { InternalError } from '../shared/errors.mjs';
+import { bad, checkLine } from './line.mjs';
+import { hostOf } from '../shared/url.mjs';
+
+/** `bad` lives in `line.mjs` with the other field errors; rows are validated here. */
+export { bad };
 
 /** @typedef {import('./schema.mjs').Network} Network */
 /** @typedef {import('./schema.mjs').Asset} Asset */
@@ -27,6 +31,7 @@ export function validateRow(row) {
   checkId(row.id, 'id');
   checkTs(row.ts, 'ts');
   if (row.type === 'signed') validateSigned(row);
+  else if (row.type === 'x402') validateX402(row);
   else if (row.type === 'settled' || row.type === 'failed' || row.type === 'expired'
     || row.type === 'revoked') {
     validateResolution(row);
@@ -35,14 +40,43 @@ export function validateRow(row) {
 
 /** @param {Record<string, unknown>} row */
 function validateSigned(row) {
+  readPayment(row);
+  checkText(row.hash, 'hash');
+  checkText(row.raw, 'raw');
+}
+
+/**
+ * An x402 row is the terms of a payment this wallet signed and never broadcast: no hash
+ * and no raw, and instead the endpoint it bought and from whom, and a window that says
+ * when the row stopped being money (design: x402 §5). `pay` is the only writer.
+ *
+ * @param {Record<string, unknown>} row
+ */
+function validateX402(row) {
+  if (row.asset !== 'USDC') throw bad('asset');
+  if (row.fee !== '0') throw bad('fee');
+  readPayment(row);
+  checkText(row.host, 'host');
+  if (hostOf(row.url) !== row.host) throw bad('url');
+  if (row.feeAsset !== ASSETS[readNetwork(row.network)][0]) throw bad('feeAsset');
+  if (parseAmount(/** @type {string} */ (row.amount), DECIMALS.USDC) === 0n) throw bad('amount');
+  checkTs(row.validBefore, 'validBefore');
+  if (Date.parse(String(row.validBefore)) <= Date.parse(String(row.ts))) throw bad('validBefore');
+}
+
+/**
+ * The fields every terms row carries: money, on a day, to an address, under a
+ * cluster. Both types reserve against these, so both are read the same way.
+ *
+ * @param {Record<string, unknown>} row
+ */
+function readPayment(row) {
   readCluster(row.cluster);
   const network = readNetwork(row.network);
   const asset = readAsset(row.asset);
   if (!ASSETS[network].includes(asset)) throw bad('asset');
   if (row.day !== utcDay(new Date(/** @type {string} */ (row.ts)))) throw bad('day');
   checkText(row.to, 'to');
-  checkText(row.hash, 'hash');
-  checkText(row.raw, 'raw');
   checkMoney(row.amount, DECIMALS[asset], 'amount');
   const feeAsset = readAsset(row.feeAsset);
   checkMoney(row.fee, DECIMALS[feeAsset], 'fee');
@@ -52,9 +86,9 @@ function validateSigned(row) {
 /** @param {Record<string, unknown>} row */
 function validateResolution(row) {
   checkId(row.ref, 'ref');
-  if (row.type === 'settled') checkText(row.hash, 'hash');
-  else if (row.type === 'failed') checkText(row.error, 'error');
-  else checkText(row.reason, 'reason');
+  if (row.type === 'settled') checkLine(row.hash, 'hash');
+  else if (row.type === 'failed') checkLine(row.error, 'error');
+  else checkLine(row.reason, 'reason');
 }
 
 /** @param {unknown} value @returns {value is Record<string, unknown>} */
@@ -112,7 +146,3 @@ export function readCluster(value) {
   throw bad('cluster');
 }
 
-/** @param {string} field @returns {InternalError} */
-export function bad(field) {
-  return new InternalError('internal', `error: ledger row field "${field}" is invalid`, { field });
-}

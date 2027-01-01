@@ -12,7 +12,7 @@ import { keyExists, readKeyFile } from '../wallet/keys.mjs';
 /** @typedef {{ solana: ChainAdapter, base: ChainAdapter }} Adapters */
 /** @typedef {'solana' | 'base'} Network */
 /** @typedef {import('../policy/load.mjs').AssetLimits} AssetLimits */
-/** @typedef {import('../ledger/schema.mjs').SignedRow} SignedRow */
+/** @typedef {import('../ledger/fold.mjs').TermsRow} TermsRow */
 /** @typedef {import('../ledger/fold.mjs').ByAsset} ByAsset */
 /** @typedef {{ symbol: string, balance: string, remainingToday: string, resetsIn: string | null, closed: boolean }} AssetView */
 /** @typedef {{ network: Network, assets: AssetView[] }} NetworkView */
@@ -89,11 +89,12 @@ async function assetViews(network, address, policy, byAsset, adapters, now) {
 }
 
 /**
- * The §8.1 unresolved-send note, one per open row in fold order. The amount is
- * re-rendered with the adapter's own decimals (never hardcoded) and the hash is
- * what the human passes to `status`.
+ * The §8.1 unresolved-payment note, one per open row in fold order. The amount is
+ * re-rendered with the adapter's own decimals (never hardcoded). A send gives the
+ * hash to ask `status` about; an x402 payment has no hash to ask about, so it gives
+ * the instant it stops holding the limit.
  *
- * @param {SignedRow} row
+ * @param {TermsRow} row
  * @param {Adapters} adapters
  * @returns {string}
  */
@@ -107,6 +108,9 @@ function noteFor(row, adapters) {
     );
   }
   const amount = formatAmount(parseAmount(row.amount, asset.decimals), asset.decimals);
+  if (row.type === 'x402') {
+    return `note: 1 unresolved x402 payment holds ${amount} of today's limit; expires ${row.validBefore}`;
+  }
   return `note: 1 unresolved send holds ${amount} of today's limit; run \`status ${row.hash}\``;
 }
 

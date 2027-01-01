@@ -3,6 +3,7 @@ import {
   deletePending,
   isExpired,
   listPending as listPendingFiles,
+  pendingKind,
   readPending,
 } from '../ledger/pending.mjs';
 
@@ -18,6 +19,10 @@ import {
  * @property {string} to
  * @property {string} expiresAt
  * @property {boolean} approved
+ * @property {'x402'} [kind]
+ * @property {string} [host]
+ * @property {string} [url]
+ * @property {'GET' | 'POST'} [method]
  */
 
 /**
@@ -64,7 +69,7 @@ function unlinkIfExpired(home, row, now) {
  * @returns {PendingView}
  */
 function toView(row) {
-  return {
+  const terms = {
     id: row.id,
     cluster: row.cluster,
     network: row.network,
@@ -73,5 +78,10 @@ function toView(row) {
     to: row.to,
     expiresAt: row.expiresAt,
     approved: row.approvedAt !== undefined,
+  };
+  if (pendingKind(row) !== 'x402') return terms;
+  return {
+    ...terms, kind: /** @type {'x402'} */ ('x402'), host: row.host, url: row.url,
+    method: /** @type {'GET' | 'POST'} */ (row.method),
   };
 }

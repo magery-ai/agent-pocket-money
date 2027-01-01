@@ -15,6 +15,7 @@ import { runApproval } from './approval-commands.mjs';
 import { runInstall } from './install-commands.mjs';
 import { runRead } from './read-commands.mjs';
 import { runSend } from './send-command.mjs';
+import { runPay } from './pay-command.mjs';
 import { runWrite } from './write-commands.mjs';
 import { renderCreateHuman, renderImportHuman, renderReceiveHuman } from './render.mjs';
 /** @typedef {import('../net/adapter.mjs').ChainAdapter} ChainAdapter */
@@ -37,7 +38,7 @@ import { renderCreateHuman, renderImportHuman, renderReceiveHuman } from './rend
  * Run one command and resolve to the process exit code (§8, §12).
  *
  * @param {string[]} argv arguments after the binary name
- * @param {Io} [io] output sinks and injectable dependencies for tests
+ * @param {Io & import('./pay-command.mjs').PayIo} [io] output sinks and injectable dependencies
  * @returns {Promise<number>}
  */
 export async function dispatch(argv, io = {}) {
@@ -54,7 +55,7 @@ export async function dispatch(argv, io = {}) {
 }
 /**
  * @param {ReturnType<typeof parseArgs>} parsed
- * @param {Io} io
+ * @param {Io & import('./pay-command.mjs').PayIo} io
  * @param {(text: string) => void} stdout
  * @returns {Promise<number>}
  */
@@ -71,14 +72,12 @@ async function run(parsed, io, stdout) {
   if (command === null) {
     throw new UsageError('usage', 'usage: no command given; run --help for usage');
   }
-  if ((command === 'create' || command === 'balance' || command === 'policy' || command === 'history') && parsed.positionals.length > 0) {
+  const none = ['create', 'balance', 'policy', 'history', 'pending'];
+  if (none.includes(command) && parsed.positionals.length > 0) {
     throw new UsageError('usage', `usage: ${command} takes no positional arguments`, { positionals: parsed.positionals });
   }
   if ((command === 'approve' || command === 'cancel') && parsed.positionals.length !== 1) {
     throw new UsageError('usage', `usage: ${command} takes exactly one request id`, { count: parsed.positionals.length });
-  }
-  if (command === 'pending' && parsed.positionals.length > 0) {
-    throw new UsageError('usage', 'usage: pending takes no positional arguments', { positionals: parsed.positionals });
   }
   const context = buildContext(io, parsed);
   switch (command) {
@@ -106,6 +105,8 @@ async function run(parsed, io, stdout) {
       return runRead(command, parsed, context, stdout);
     case 'send':
       return runSend(parsed, context, stdout);
+    case 'pay':
+      return runPay(parsed, context, stdout, io);
     case 'approve':
     case 'cancel':
     case 'pending':
@@ -137,7 +138,7 @@ function chooseCluster(home, parsed) {
   const requested = assertFlagCluster(flags.cluster);
   if (command === 'create') return requested ?? DEFAULT_CLUSTER;
   if (command === 'status') return statusCluster(home, parsed, requested);
-  if (command !== null && ['balance', 'policy', 'send', 'approve', 'revoke'].includes(command)) return activeCluster({ home, requested });
+  if (command !== null && ['balance','policy','send','pay','approve','revoke'].includes(command)) return activeCluster({ home, requested });
   if (command !== null && ['import', 'export', 'receive', 'history'].includes(command)) return activeClusterOrDefault({ home, requested });
   return DEFAULT_CLUSTER;
 }

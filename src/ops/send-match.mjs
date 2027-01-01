@@ -31,9 +31,9 @@ import { TooManyRequests } from '../shared/errors.mjs';
 export const REQUEST_CAP = 10;
 
 /**
- * The first open `signed` row with the identical intent, or `null`. Matching
- * is on the normalized terms, with the amount compared as integer base units,
- * so `1.25` and `1.2500` are one payment (§11.2 Re-broadcast).
+ * The first open `signed` row with the identical intent, or `null`. Matching is on the
+ * normalized terms, with the amount as integer base units, so `1.25` and `1.2500` are one
+ * payment (§11.2 Re-broadcast). An `x402` row never matches: it has no transaction to send.
  *
  * @param {Row[]} rows
  * @param {Target} target
@@ -42,7 +42,8 @@ export const REQUEST_CAP = 10;
  */
 export function findOpenMatch(rows, target, now) {
   const { openRows } = fold(rows, now, target.cluster);
-  return openRows.find((row) => sameIntent(row, target)) ?? null;
+  for (const row of openRows) if (row.type === 'signed' && sameIntent(row, target)) return row;
+  return null;
 }
 
 /**

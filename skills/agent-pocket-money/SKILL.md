@@ -1,6 +1,6 @@
 ---
 name: agent-pocket-money
-description: Pocket money for an AI agent. A local, non-custodial wallet on Solana and Base, closed by default, with per-send and per-day limits in native units. Confirm mode asks the human, auto spends inside the limits. The CLI also installs this skill into an agent's skills root and removes exactly what it wrote. USDC, SOL, ETH. Testnet default, mainnet opt-in.
+description: Pocket money for an AI agent. A local, non-custodial wallet on Solana and Base, closed by default, with per-send and per-day limits in native units. Confirm mode asks the human, auto spends inside the limits. The CLI also installs this skill into an agent's skills root and removes exactly what it wrote. USDC, SOL, ETH, and x402 endpoints paid in USDC. Testnet default, mainnet opt-in.
 license: MIT
 metadata:
   openclaw:
@@ -24,8 +24,13 @@ and the policy file is the only gate.
   `allowlist` pays on its own only to payees already in the ledger and asks for
   a code on the first payment to a new one; `auto` is opt-in and spends inside
   the limits with no per-payment approval.
+- `pay <url>` buys from an x402 endpoint: a seller that answers `402 Payment Required`
+  with a price. It is the same wallet, the same policy, the same ledger and the same
+  approval code as `send` — an x402 payment is one USDC amount to one address, and it
+  spends the same per-send and per-day budget. USDC on Base and Solana only.
 - Keys live in local files. There is no cloud, no custody, and no telemetry.
-- `revoke <address>` takes a payee back out of the allowlist;
+- `revoke <address>` takes a payee back out of the allowlist, including one an
+  unanswered x402 payment made known;
   `export --network <net> --out <path>` copies one key to a `0600` file the human
   stores. There is still no seed phrase and no recovery: losing the keys loses the
   funds.
@@ -40,7 +45,7 @@ Run this before anything else:
 
 ```sh
 node --version   # must be v22.18.0 or newer
-npx -y @magery-ai/agent-pocket-money@0.3.12 --version
+npx -y @magery-ai/agent-pocket-money@0.4.0 --version
 ```
 
 `npx` is the default way to run a command before a global install exists: it
@@ -53,7 +58,7 @@ honestly: this package executes code with the agent's filesystem and network
 privileges, so the approval is meaningful. Version pinning prevents drift between
 calls; it is not a trust decision about the publisher.
 
-Whether you run `npx -y @magery-ai/agent-pocket-money@0.3.12` or a global
+Whether you run `npx -y @magery-ai/agent-pocket-money@0.4.0` or a global
 `agent-pocket-money`, global flags go before the command, not after it:
 `--help` (usage, exit `0`) and `--debug <command> ...` (stack traces to stderr
 only, never key material or raw bytes). After the command these flags are
@@ -70,7 +75,7 @@ Only an old or missing Node is a stop.
 
 Removal is covered at the end of this document.
 
-`npx -y @magery-ai/agent-pocket-money@0.3.12 <command>` runs any command without
+`npx -y @magery-ai/agent-pocket-money@0.4.0 <command>` runs any command without
 a global install, including `create`. The global install is the steady path and
 the only one that can place the skill into an agent's skills root:
 
@@ -167,6 +172,11 @@ Then explain the state plainly:
    initiative.
 6. In `confirm` mode, read the approval flow in section 7 before the first send.
 
+A wallet created here already pays x402 endpoints: `agent-pocket-money pay <url>` spends
+the same USDC balance through the same mode and limits, so nothing else has to be
+installed or approved for an agent to buy from an API that answers `402`. Fund USDC on
+the network the endpoint bills on — Base for `eip155:*` offers, Solana for `solana:*`.
+
 - Record the answers, write the agreed values into `policy.json`:
   `chmod 0644 <path>`, write the JSON, then `chmod 0444 <path>`, then run
   `agent-pocket-money policy` and show the result. Change a limit only to values
@@ -192,7 +202,7 @@ threshold:
 | Mode | Behaviour |
 |---|---|
 | `confirm` (default) | `agent-pocket-money send` creates a single-use approval request and exits `11`. Nothing is signed. It prints a one-time code; the human repeats that code in chat and you run `agent-pocket-money approve <id> --code <CODE>`, then you run `agent-pocket-money send --request <id>`. A terminal user can still run `agent-pocket-money approve <id>` and type the amount. |
-| `allowlist` (opt-in) | Like `auto`, but only to payees already in the ledger for this cluster and network (signed, not failed, expired or revoked). A first payment to a new payee creates a single-use approval request and exits `11`, exactly as in `confirm`: one-time code, `approve <id> --code <CODE>`, then `send --request <id>`. |
+| `allowlist` (opt-in) | Like `auto`, but only to payees already in the ledger for this cluster and network (signed or `x402`, not failed, expired or revoked). A first payment to a new payee creates a single-use approval request and exits `11`, exactly as in `confirm`: one-time code, `approve <id> --code <CODE>`, then `send --request <id>`. |
 | `auto` (opt-in, never the default) | `agent-pocket-money send` runs the guards, signs and broadcasts. No prompt, no TTY, no stdin. This mode spends without per-payment confirmation; it exists for bounded, repeated payments where the limits are the control. A human turns it on by editing the policy. |
 
 Rules:
@@ -203,19 +213,28 @@ Rules:
   the policy. Treat it as a decision already made, not as permission to widen it.
 - `allowlist` is derived from the ledger, not a hand-maintained list: never edit
   the ledger to widen it.
-- A signed row makes the payee known even when its outcome stays open; a failed,
-  expired or revoked row does not. A known payee is known for every asset on that
-  cluster and network.
+- A row that commits money makes the payee known even when its outcome stays open —
+  a `signed` send or an `x402` payment alike; a failed, expired or revoked row does
+  not. A known payee is known for every asset on that cluster and network.
 - `agent-pocket-money revoke <address>` appends a `revoked` resolution row for every
-  open send to that payee on the active cluster. A revoked payee is a new payee
-  again: the first payment after a revoke asks for a code. Rows that already settled,
-  failed or expired are history and a revoke does not touch them, so a payee the
-  ledger still shows as settled stays trusted. The revoke prints the hash of every
-  send it closes, because the tool never asks the chain about that row again:
-  `history --unresolved` stops listing it and `status <hash>` is the only check left.
-  A transfer that did land stays landed.
+  open payment to that payee on the active cluster, `signed` or `x402`. A revoked
+  payee is a new payee again: the first payment after a revoke asks for a code. Rows
+  that already settled, failed or expired are history and a revoke does not touch
+  them, so a payee the ledger still shows as settled stays trusted. The revoke prints
+  the hash of every send it closes, because the tool never asks the chain about that
+  row again: `history --unresolved` stops listing it and `status <hash>` is the only
+  check left. An `x402` row prints no hash and says `revoked payment <id>`, because
+  this wallet broadcast nothing. Either way a revoke cannot recall the money: a
+  transfer that did land stays landed, and the x402 authorization the seller already
+  holds stays redeemable until `validBefore`.
 - A mode change is not a workaround for a denial. If the mode or a limit stops
   you, tell the human and stop.
+- The same table decides `pay`. `confirm` asks for a code on every x402 payment,
+  `allowlist` asks once per endpoint's payee and pays on its own after that, `auto`
+  pays inside the limits with no code. An x402 payment is a USDC amount to an
+  address, so a settled one makes that payee known like a settled `send` does —
+  that is why the second payment to the same endpoint needs no code. There is no
+  separate x402 budget and no fourth mode for it.
 - A request belongs to the cluster it was created on: `send --request` refuses if
   the wallet has since moved, and the human cancels the request and creates a
   fresh one.
@@ -497,6 +516,110 @@ fee:     0.000005 SOL
 outcome: settled
 ```
 
+### pay
+
+`pay` buys from an x402 endpoint — a seller that answers `402 Payment Required` with
+a price. It is not a second wallet: the payment is one USDC amount to one address, so
+the same mode, the same `maxPerSend` and `maxPerDay`, the same balance check and the
+same approval code decide it, and the row lands in the same ledger.
+
+```sh
+agent-pocket-money pay https://api.example.com/data
+```
+
+In `confirm` mode, and in `allowlist` for a payee the ledger does not know yet, it
+quotes the offer and stops with exit `11`:
+
+```text
+approval required
+cluster: testnet
+request: 01M9N1ZMG06JH9DHK0Z5KY23CA
+network: base (sepolia)
+pay:     GET https://api.example.com/data
+asset:   USDC
+to:      0x5aae...
+amount:  0.05
+fee est: 0 ETH (not counted against the limit)
+expires: 2026-12-12T12:15:00.000Z (15 minutes)
+nothing was signed.
+
+code:    6T4DZW
+ask the human to reply with that code, then run:
+  agent-pocket-money approve 01M9N1ZMG06JH9DHK0Z5KY23CA --code 6T4DZW
+```
+
+Show the human the url, the amount and the code, exactly as with `send`. The seller
+pays for settlement, so the fee estimate is zero and reserves none of the limit. The
+limits are read again under the wallet lock, immediately before the signature, so an
+approval that sat long enough for the day to fill up is refused rather than spent.
+
+The human repeats the code, and you spend the approval:
+
+```sh
+agent-pocket-money approve 01M9N1ZMG06JH9DHK0Z5KY23CA --code 6T4DZW
+agent-pocket-money pay --request 01M9N1ZMG06JH9DHK0Z5KY23CA
+```
+
+```text
+paid: 0.05 USDC to 0x5aae... on base (sepolia)
+tx: 0xcdcd...
+http: 200
+url: https://api.example.com/data
+
+{"model":"sonnet","tokens":41}
+```
+
+The `tx:` line is the seller's own text, kept as one bounded printable line: control
+characters become `?` and 128 characters is the most APM stores or prints, so an answer
+cannot add a line to its own receipt. The seller's body is printed after a blank line,
+unchanged, because the body is what the payment bought; one over 1 MiB is cut and marked
+`(truncated at 1 MiB)`.
+`--method` is `GET` or `POST`, and `--body` needs `POST`. `https:` is required, except
+`http:` to `localhost` or `127.0.0.1` on testnet. The url is canonical before anything
+reads it: a query and a fragment are dropped, so a key carried in a url never reaches
+the seller and one approval covers an endpoint rather than one query string.
+
+With `--json`, a paid request prints
+`{"mode":"auto","cluster":"testnet","network":"base","asset":"USDC","to":"0x5aae...","amount":"0.05","host":"api.example.com","url":"https://api.example.com/data","requestId":null,"hash":"0xcdcd...","outcome":"settled","validBefore":"2026-12-12T12:01:00.000Z","httpStatus":200,"body":"{\"model\":\"sonnet\",\"tokens\":41}","truncated":false}`.
+A request that has not been paid yet is the same shape with `hash` and `outcome` null
+plus `expiresAt` and `code`, because you cannot run `approve` without the code. Branch
+on `outcome`: `null` with a `requestId` means nothing was signed and the next step is
+the human.
+
+A refusal is exit `14` and signs nothing:
+
+```text
+offer refused: nothing api.example.com offers is payable here (unknown-network)
+```
+
+The token in parentheses is the machine-readable reason. `error.reason` carries it
+directly when the refusal is about the header — `not-payment-required`,
+`version-not-2`, `no-payment-required-header`, `header-too-large`,
+`header-not-json-object`, `accepts-empty`, `redirect` — and is `no-payable-offer` with
+the per-offer tokens in `error.detail.reasons` when every offer was skipped:
+`unknown-network`, `cluster-mismatch`, `asset-not-usdc`, `scheme-not-exact`,
+`amount-zero`, `amount-not-integer`, `payto-invalid`, `timeout-out-of-range`,
+`extra-not-record`, `domain-mismatch`, `transfer-method-not-eip3009`,
+`fee-payer-missing`, `transaction-version-unsupported`, `ata-creation-required`,
+`splits-unsupported`, `memo-too-long`. `14` means this seller's offer is not one this
+wallet pays, so the answer is a different endpoint or a different offer, never a retry
+of this one.
+
+Four rules that are specific to `pay`:
+
+- A `pay` request is not a `send` request. `send --request <id>` on an x402 request,
+  and `pay --request <id>` on a send request, exit `12` and name the command that
+  works.
+- An approved request executes with the body of the call that spends it: the approval
+  covers a method, a url and a price, and a body is not a money term.
+- `pay` never follows a redirect. At the quote a `3xx` is `14`; after the payment was
+  sent it is `5` with the row left open, because paying whatever a redirect offers
+  means paying a host the human never saw.
+- The signed authorization is never written and never printed: not in the ledger, not
+  in a pending file, not in stdout, not in `--json`, not in an error detail. It is a
+  bearer instrument until `validBefore`; the ledger keeps the terms, not the
+  instrument.
+
 ### approve
 
 ```sh
@@ -605,15 +728,17 @@ agent-pocket-money revoke 0xabcdef0123456789abcdef0123456789abcdef01 --network b
 ```
 
 ```text
-revoked: 1 open send(s) to 0xabcdef0123456789abcdef0123456789abcdef01 on base (sepolia)
+revoked: 2 open payment(s) to 0xabcdef0123456789abcdef0123456789abcdef01 on base (sepolia)
   01ARZ3NDEKTSV4RRFFQ69G5FB0  revoked send 01ARZ3NDEKTSV4RRFFQ69G5FAV  hash 0x5a9c...
+  01ARZ3NDEKTSV4RRFFQ69G5FB1  revoked payment 01ARZ3NDEKTSV4RRFFQ69G5FAW
 ```
 
 - In `allowlist` mode trust comes from the ledger, and an `open` row keeps a payee
   known forever: an unknown outcome or a stuck Base nonce is enough. `revoke` is
-  the way back, because editing `ledger.jsonl` by hand is never the way.
-- One `revoked` row is appended per matching `open` signed row for that address on
-  the active cluster. The address is canonicalized exactly as `send` canonicalizes
+  the way back, because editing `ledger.jsonl` by hand is never the way. An
+  unanswered x402 payment trusts its seller the same way, for as long as its window.
+- One `revoked` row is appended per matching `open` row that commits money — a
+  `signed` send or an `x402` payment — for that address on the active cluster. The address is canonicalized exactly as `send` canonicalizes
   `--to`, so a checksummed EVM address names the same payee as the stored one.
 - `--network` limits the match to one network and rejects an address that network
   cannot use. Without it, the address is canonicalized on whichever network accepts it:
@@ -623,11 +748,15 @@ revoked: 1 open send(s) to 0xabcdef0123456789abcdef0123456789abcdef01 on base (s
 - A row that already `settled`, `failed`, `expired` or `revoked` is left exactly as
   it is. If no open row matches, `revoke` exits `2` and appends nothing.
 - Nothing is signed or broadcast, and no money moves back: a revoke cannot recall a
-  transfer that already landed. It changes what the tool will trust next.
-- A revoked row leaves the open set, so it releases that send's reservation against
+  transfer that already landed, and it cannot cancel an x402 authorization that is
+  already in the seller's hands — they can still redeem it until `validBefore`. It
+  changes what the tool will trust next, and nothing more.
+- A revoked row leaves the open set, so it releases that payment's reservation against
   today's `maxPerDay` and it no longer counts toward the three open rows. That is the
   honest reading of a payment that will never complete; it is not a way to buy more
   budget, and revoking to get around a limit is the same overreach as raising one.
+  Because the release is real, so is the risk: money revoked from an open row may
+  still leave, and then it leaves beyond the limit that reserved it.
 
 ### history
 
@@ -663,7 +792,7 @@ which cluster it belongs to; settled, failed, or unknown.
 
 ### Machine-readable output
 
-`--json` is available on `balance`, `history`, `status`, `send`, `cancel`,
+`--json` is available on `balance`, `history`, `status`, `send`, `pay`, `cancel`,
 `pending`, `policy`, `revoke` and `export`. Field names are stable. Human output
 stays the default. The shapes worth knowing:
 
@@ -674,7 +803,7 @@ stays the default. The shapes worth knowing:
 - `cancel`: `{"id":"...","cancelled":true,...}`.
 - `revoke`: `{"cluster":"testnet","network":"base","to":"0xabc...","revoked":1,
   "ids":["01AR..."]}` — the canonical address, how many `revoked` rows were appended,
-  and their ids. `network` names the network the revoked sends were on; it is
+  and their ids. `network` names the network the revoked payments were on; it is
   `"both"` only when one address matched rows on both networks, which needs an address
   valid on both chains — Solana and Base forms are not, so a bare `revoke` reports one
   network.
@@ -701,9 +830,10 @@ human sentence goes to stderr. Branch on `error.code`; use `error.reason` as the
 stable token when you need to tell two failures of the same code apart. The exit
 code never changes because of the flag.
 
-A failure that happens before anything was signed (`3`, `4`, `6`, `7`, `10`,
-`12`) is always the generic envelope; `send` prints its result object only when
-it got as far as creating a request (`11`) or broadcasting (`0`, `5`, `9`). `8`
+A failure that happens before anything was signed (`3`, `4`, `6`, `7`, `10`, `12`,
+`14`) is always the generic envelope; `send` prints its result object only when
+it got as far as creating a request (`11`) or broadcasting (`0`, `5`, `9`), and `pay`
+prints its result object for the request it created and the payment it sent. `8`
 is dual: a node failure before a signature exists is a generic envelope; a
 definitive broadcast rejection after signing prints the result object. All other
 failures, including `1` and `13`, are generic envelopes.
@@ -728,6 +858,7 @@ failures, including `1` and `13`, are generic envelopes.
 | `11` | Approval required; nothing signed | Show the human the request id and terms. Do not retry blindly. |
 | `12` | Approval request unusable | For `send --request`: start over with a new request, never patch the old flags. This includes a request from the other cluster: cancel it and create a fresh one. For `cancel`: the id no longer exists or has expired; run `agent-pocket-money pending` to see what is left. |
 | `13` | Too many open approval requests (limit 10); clear one or wait for expiry | Run `agent-pocket-money pending`, then `agent-pocket-money cancel <id>` for requests you no longer want, or wait for expiry. |
+| `14` | `pay`: this seller's offer is not one this wallet pays; nothing signed | Read the reason in the message or in `error.detail.reasons`. Show the human which offer you were refused. Do not retry the same endpoint. |
 
 `11` and `12` exist instead of renumbering `0`–`10`, so an agent that learned
 this table does not have to relearn it.
@@ -783,6 +914,16 @@ failed:
 On Base, an open nonce does not expire; a stuck nonce is cleared manually
 outside the tool. This is a documented limitation, not a bug to work around.
 
+An x402 payment that answers exit `5` follows the same rule with one difference:
+there is no transaction of ours to look up. `pay` signs an authorization and sends it
+to the seller, and the seller broadcasts it, so `status <hash>` only helps when the
+seller's settlement named a hash. Do not pay the endpoint a second time: the row is
+open, it reserves the amount until `validBefore`, and it is in
+`agent-pocket-money history --unresolved`. The next `pay` to the same terms refuses
+while three rows are open, and the window passes on its own: a later `pay` or `send`
+releases an x402 row whose `validBefore` has gone and records it as expired, without
+asking the chain. Tell the human the url, the amount and `validBefore`.
+
 ## 11. Honest limits
 
 The policy protects against mistakes and prompt injection. It does not protect
@@ -801,6 +942,31 @@ file and the ledger are not backed up. Nothing records where a copy went, and no
 command lists or revokes one: deleting the file is the human's job.
 
 Say these limits plainly to the human. Do not oversell the guard.
+
+What `pay` does not do, said plainly too:
+
+- It pays USDC on four networks only: Base mainnet and Sepolia, Solana mainnet and
+  devnet. No SOL, no ETH, no other token, no token-2022 USDC. An offer naming
+  anything else is exit `14`, even on a supported chain.
+- It pays the `exact` scheme. `upto`, `batch-settlement`, `auth-capture` and
+  `transaction-proof` are refusals, not fallbacks.
+- There is no Permit2, no token-2022 transfer, no `extra.splits`, no
+  seller-created associated token account, no Solana transaction v1, and no x402
+  extensions. Each is a different payment than the one this tool is allowed to sign.
+- It reads x402 v2 offers only. A v1 seller — an `X-PAYMENT` header, or a `402` with
+  the challenge in the body — gets `14`, not a translation.
+- The x402 budget is the `send` budget. There is no separate allowance for API
+  purchases: the same `maxPerSend` and `maxPerDay` on the same USDC balance are
+  what stop an agent from buying, and a human who wants API spending to be larger
+  has to raise the USDC limit, which also raises what a plain send may spend.
+- The window is the seller's, and only Solana shortens it. An unanswered `pay` reserves its amount
+  against `maxPerDay` for the whole offer window: up to ninety seconds on Solana, where the blockhash
+  is the real bound, and up to ten minutes on Base, which is the largest offer this client accepts. A
+  human consents to the amount, the payee and the endpoint, not to that number.
+- A `settled` outcome is the seller's word. `pay` records the hash the seller
+  returns and does not verify it on chain, because the seller paid for that
+  settlement. An unanswered payment holds its amount until `validBefore` and then
+  expires; it is not silently re-paid.
 
 ## 12. References
 

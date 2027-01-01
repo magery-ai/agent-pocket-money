@@ -12,6 +12,7 @@ export const BASE_TO = `0x${'ab'.repeat(20)}`;
 export const SOLANA_KEY = 'aa'.repeat(32);
 export const BASE_KEY = 'bb'.repeat(32);
 export const REQUEST_ID = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
+export const PAY_URL = 'https://api.example.com/premium';
 export const SECOND_REQUEST_ID = '01ARZ3NDEKTSV4RRFFQ69G5FAW';
 
 export const OPEN_POLICY = {
@@ -113,6 +114,32 @@ export function createBasePending(home, options = {}) {
     feeEstimate: '0.0001',
     feeAsset: 'ETH',
     policyMode: 'confirm',
+  });
+  if (approved) approvePending(home, id, NOW);
+  return row;
+}
+
+/**
+ * One Base/USDC x402 request: the same file, code and TTL as a send, plus the endpoint
+ * the consent was given for and the `'0'` fee the seller pays for.
+ *
+ * @param {string} home
+ * @param {{ id?: string, amount?: string, approved?: boolean, url?: string,
+ *   method?: 'GET' | 'POST', to?: string }} [options]
+ * @returns {import('../../src/ledger/pending.mjs').PendingRequest}
+ */
+export function createX402Pending(home, options = {}) {
+  const {
+    id = REQUEST_ID, amount = '0.05', approved = false, url = PAY_URL, method = 'GET', to = BASE_TO,
+  } = options;
+  const row = createPending(home, {
+    id,
+    now: NOW,
+    intent: { cluster: 'testnet', network: 'base', asset: 'USDC', to, amount },
+    feeEstimate: '0',
+    feeAsset: 'ETH',
+    policyMode: 'confirm',
+    request: { kind: 'x402', host: new URL(url).host, url, method },
   });
   if (approved) approvePending(home, id, NOW);
   return row;

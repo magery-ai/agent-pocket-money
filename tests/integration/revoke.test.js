@@ -11,6 +11,7 @@ import {
   revokedRow,
   settledRow,
   signedRow,
+  x402Row,
 } from '../../src/ledger/schema.mjs';
 import { ledgerPath, policyPath } from '../../src/shared/paths.mjs';
 import { withLock } from '../../src/ledger/lock.mjs';
@@ -18,6 +19,9 @@ import { revoke } from '../../src/ops/revoke.mjs';
 import { UsageError } from '../../src/shared/errors.mjs';
 import { writeKeyFile } from '../../src/wallet/keys.mjs';
 import { makeFakeAdapter } from '../helpers/fake-adapter.mjs';
+import {
+  SELLER_PAY_TO, fakeSeller, priced, settled, x402Adapters,
+} from '../helpers/fake-seller.mjs';
 
 const DAY = '2026-12-12';
 const NOW = new Date(`${DAY}T12:00:00.000Z`);
@@ -26,6 +30,8 @@ const BASE_KEY = 'bb'.repeat(32);
 const BASE_TO = '0xabcdef0123456789abcdef0123456789abcdef01';
 const SOL_TO = '9yPq4gGhZ8Qm2V7xK5wJ3nB6cD1eF0aT';
 const SOLANA_ADDRESS = 'So11111111111111111111111111111111111111112';
+/** The seller of every scripted offer, in the form the ledger canonically stores. */
+const SELLER = SELLER_PAY_TO.toLowerCase();
 const ID_A = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
 const ID_B = '01ARZ3NDEKTSV4RRFFQ69G5FAW';
 const ID_C = '01ARZ3NDEKTSV4RRFFQ69G5FAX';
@@ -65,6 +71,9 @@ const ALLOWLIST_POLICY = {
   },
 };
 
+/** @typedef {import('../helpers/fake-adapter.mjs').FakeAdapter} FakeAdapter */
+/** @typedef {{ networks: Array<{ network: string,
+  assets: Array<{ symbol: string, remainingToday: string }> }> }} BalanceJson */
 /** @returns {{ solana: import('../helpers/fake-adapter.mjs').FakeAdapter, base: import('../helpers/fake-adapter.mjs').FakeAdapter }} */
 function fakeAdapters() {
   return {
@@ -97,6 +106,33 @@ function seedSigned(home, fields = {}) {
 }
 
 /**
+ * One open `x402` row, as an unanswered `pay` would have left it: it reserves the day,
+ * it makes its payee known to `allowlist`, and it has no hash to show anybody.
+ *
+ * @param {string} home @param {{ id?: string, network?: 'solana' | 'base', to?: string,
+ *   amount?: string }} [fields]
+ * @returns {void}
+ */
+function seedX402(home, fields = {}) {
+  const network = fields.network ?? 'base';
+  const to = fields.to ?? (network === 'base' ? BASE_TO : SOL_TO);
+  appendRow(home, x402Row({
+    id: fields.id ?? ID_A,
+    ts: NOW.toISOString(),
+    cluster: 'testnet',
+    network,
+    asset: 'USDC',
+    amount: fields.amount ?? '0.05',
+    to,
+    fee: '0',
+    feeAsset: network === 'base' ? 'ETH' : 'SOL',
+    host: 'api.example.com',
+    url: 'https://api.example.com/premium',
+    validBefore: new Date(NOW.getTime() + 60_000).toISOString(),
+  }));
+}
+
+/**
  * @param {string} home
  * @param {'settled' | 'failed' | 'expired'} type
  * @param {string} id
@@ -124,12 +160,13 @@ function captureIo() {
 /**
  * @param {string[]} argv
  * @param {string} home
- * @param {{ solana: import('../helpers/fake-adapter.mjs').FakeAdapter, base: import('../helpers/fake-adapter.mjs').FakeAdapter }} [adapters]
- * @returns {Promise<{ code: number, out: () => string, err: () => string }>}
+ * @param {import('../../src/ops/revoke.mjs').Adapters} [adapters] The fakes this file builds
+ *   satisfy the same contract as the real ones, and the x402 helper returns that shape.
+ * @returns {Promise<{ code: number, out: () => string, err: () => string }> }
  */
-async function run(argv, home, adapters = fakeAdapters()) {
+async function run(argv, home, adapters = fakeAdapters(), extra = {}) {
   const io = captureIo();
-  const code = await dispatch(argv, { home, adapters, now: NOW, ...io.sinks });
+  const code = await dispatch(argv, { home, adapters, now: NOW, ...extra, ...io.sinks });
   return { code, out: io.out, err: io.err };
 }
 
@@ -139,7 +176,7 @@ const isRevoked = (row) => row.type === 'revoked';
 /** @param {string} home @returns {import('../../src/ledger/schema.mjs').RevokedRow[]} */
 const revokedRows = (home) => readRows(home).filter(isRevoked);
 
-test('revoke appends one revoked row per open send to that payee', async () => {
+test('revoke appends one revoked row per open payment to that payee', async () => {
   const home = tempHome();
   seedKeys(home);
   writePolicy(home, ALLOWLIST_POLICY);
@@ -150,7 +187,7 @@ test('revoke appends one revoked row per open send to that payee', async () => {
   const result = await run(['revoke', BASE_TO], home, adapters);
 
   assert.equal(result.code, 0, result.err());
-  assert.ok(result.out().startsWith(`revoked: 1 open send(s) to ${BASE_TO} on base (sepolia)\n`));
+  assert.ok(result.out().startsWith(`revoked: 1 open payment(s) to ${BASE_TO} on base (sepolia)\n`));
   assert.ok(result.out().includes(ID_A));
   assert.deepEqual(readFileSync(ledgerPath(home)).slice(0, before.length), before);
   const appended = revokedRows(home);
@@ -202,7 +239,8 @@ test('revoking twice is a usage error the second time and appends nothing', asyn
   const again = await run(['revoke', BASE_TO], home);
 
   assert.equal(again.code, 2);
-  assert.match(again.err(), new RegExp(`no open send to ${BASE_TO} on testnet; run: .*history --unresolved`));
+  assert.match(again.err(),
+    new RegExp(`no open payment to ${BASE_TO} on testnet; run: .*history --unresolved`));
   assert.deepEqual(readFileSync(ledgerPath(home)), before);
 });
 
@@ -218,7 +256,7 @@ test('revoke leaves settled, failed, expired and other-cluster rows untouched', 
   const result = await run(['revoke', BASE_TO], home);
 
   assert.equal(result.code, 2);
-  assert.match(result.err(), /no open send to .* on testnet/);
+  assert.match(result.err(), /no open payment to .* on testnet/);
   assert.deepEqual(readFileSync(ledgerPath(home)), before);
 
   const mixed = tempHome();
@@ -244,7 +282,7 @@ test('revoke --network scopes the match to one network', async () => {
 
   const wrong = await run(['revoke', SOL_TO, '--network', 'base'], home, adapters);
   assert.equal(wrong.code, 2);
-  assert.match(wrong.err(), new RegExp(`no open send to ${SOL_TO} for base on testnet`));
+  assert.match(wrong.err(), new RegExp(`no open payment to ${SOL_TO} for base on testnet`));
   assert.equal(revokedRows(home).length, 0);
 
   const right = await run(['revoke', SOL_TO, '--network', 'solana'], home, adapters);
@@ -263,12 +301,12 @@ test('revoke canonicalizes the address and matches either network without --netw
 
   const mixed = await run(['revoke', '0xABCDef0123456789ABCdEf0123456789AbCdEf01'], home);
   assert.equal(mixed.code, 0, mixed.err());
-  assert.ok(mixed.out().startsWith(`revoked: 1 open send(s) to ${BASE_TO} on base (sepolia)`));
+  assert.ok(mixed.out().startsWith(`revoked: 1 open payment(s) to ${BASE_TO} on base (sepolia)`));
   assert.deepEqual(revokedRows(home).map((row) => row.ref), [ID_A]);
 
   const both = await run(['revoke', 'shared'], home);
   assert.equal(both.code, 0, both.err());
-  assert.match(both.out(), /revoked: 2 open send\(s\) to shared on both networks/);
+  assert.match(both.out(), /revoked: 2 open payment\(s\) to shared on both networks/);
   assert.deepEqual(revokedRows(home).map((row) => row.ref), [ID_A, ID_B, ID_C]);
 });
 
@@ -455,7 +493,7 @@ test('a payee that also settled stays known after its open row is revoked', asyn
   const result = await run(['revoke', BASE_TO], home);
 
   assert.equal(result.code, 0, result.err());
-  assert.match(result.out(), /revoked: 1 open send\(s\)/);
+  assert.match(result.out(), /revoked: 1 open payment\(s\)/);
   assert.deepEqual(revokedRows(home).map((row) => row.ref), [ID_A]);
   const payees = await run(['policy', '--json'], home);
   assert.equal(JSON.parse(payees.out()).payees, 1);
@@ -465,4 +503,92 @@ test('a payee that also settled stays known after its open row is revoked', asyn
     home,
   );
   assert.equal(send.code, 0, send.err());
+});
+
+test('revoke closes an open x402 row, prints no hash, and the payee is a stranger again', async () => {
+  const home = tempHome();
+  seedKeys(home);
+  writePolicy(home, ALLOWLIST_POLICY);
+  seedX402(home, { id: ID_A, to: SELLER });
+  const adapters = x402Adapters();
+
+  // One open `x402` row is enough to trust the endpoint: `allowlist` pays it with no code.
+  // That is what makes forgetting it worth asserting, and it is why the revoke has to
+  // reach these rows — an unanswered payment otherwise keeps the payee trusted.
+  const known = await run(['pay', 'https://api.example.com/premium'], home, adapters,
+    { fetchImpl: fakeSeller([priced(), settled()]).fetchImpl });
+  assert.equal(known.code, 0, known.err());
+  assert.equal(JSON.parse((await run(['policy', '--json'], home, adapters)).out()).payees, 1);
+  const sellerRows = readRows(home).filter((row) => row.type === 'x402').map((row) => row.id);
+  const before = readFileSync(ledgerPath(home));
+
+  const result = await run(['revoke', SELLER_PAY_TO], home, adapters);
+  assert.equal(result.code, 0, result.err());
+  assert.match(result.out(),
+    new RegExp(`^revoked: 1 open payment\\(s\\) to ${SELLER} on base \\(sepolia\\)$`, 'm'));
+  assert.ok(result.out().includes(`revoked payment ${sellerRows[0]}`),
+    'an x402 row is a payment, not a send');
+  assert.equal(result.out().includes('hash 0x'), false, 'there is no hash to print for it');
+  assert.equal(before.includes('"type":"x402"'), true, 'the row being closed is really in the ledger');
+  assert.deepEqual(readFileSync(ledgerPath(home)).slice(0, before.length), before,
+    'a revoke appends; it never rewrites the rows it closes');
+  const appended = revokedRows(home).filter((row) => row.ref === sellerRows[0]);
+  assert.equal(appended.length, 1, 'the open row from that run is the one that closed');
+  assert.equal(appended[0]?.reason, 'manual');
+  assert.equal(adapters.base.calls.statusOf, 0, 'revoking asks no chain about an x402 row');
+  assert.equal(adapters.base.calls.broadcast, 0, 'and it broadcasts nothing either');
+
+  assert.equal(JSON.parse((await run(['policy', '--json'], home, adapters)).out()).payees, 1,
+    'the settled payment keeps the payee trusted: a revoke cannot sell back money that went');
+
+  // Closed means closed everywhere the operator can look: not unresolved, and not
+  // revocable a second time.
+  const open = await run(['history', '--unresolved', '--json'], home, adapters);
+  assert.equal(open.code, 0, open.err());
+  assert.equal(open.out().includes(sellerRows[0]), false, 'a revoked payment is no longer unresolved');
+  const again = await run(['revoke', SELLER_PAY_TO], home, adapters);
+  assert.equal(again.code, 2, 'and a second revoke finds nothing open to close');
+
+
+  // Reaching `x402` rows must not turn `revoke` into a purge: it still matches one payee.
+  // A second payee's open payment and this payee's settled one both survive the next call.
+  const stranger = '0x1111111111111111111111111111111111111111';
+  appendRow(home, x402Row({
+    id: ID_C, ts: NOW.toISOString(), cluster: 'testnet', network: 'base', asset: 'USDC',
+    amount: '0.05', to: stranger, fee: '0', feeAsset: 'ETH', host: 'other.example.com',
+    url: 'https://other.example.com/premium',
+    validBefore: new Date(NOW.getTime() + 60_000).toISOString(),
+  }));
+  const one = await run(['revoke', stranger], home, adapters);
+  assert.equal(one.code, 0, one.err());
+  assert.match(one.out(), new RegExp(`revoked payment ${ID_C}`), 'it closes the stranger, once');
+  assert.equal(one.out().includes(sellerRows[0]), false, 'and it never revisits this payee');
+  assert.equal(revokedRows(home).filter((row) => row.ref === sellerRows[0]).length, 1,
+    'so the seller keeps exactly one resolution for a payment with no hash');
+});
+
+test('a revoke releases an open x402 reservation and cannot reach a settled one', async () => {
+  const home = tempHome();
+  seedKeys(home);
+  writePolicy(home, ALLOWLIST_POLICY);
+  seedX402(home, { id: ID_A, to: SELLER });
+  seedX402(home, { id: ID_B, to: SELLER, amount: '0.10' });
+  seedResolution(home, 'settled', ID_C, ID_B);
+
+  /** @returns {Promise<string | undefined>} */
+  const remainingToday = async () => {
+    const spent = await run(['balance', '--json'], home, x402Adapters());
+    const view = /** @type {BalanceJson} */ (JSON.parse(spent.out()));
+    const base = view.networks.find((one) => one.network === 'base');
+    return base?.assets.find((a) => a.symbol === 'USDC')?.remainingToday;
+  };
+  assert.equal(await remainingToday(), '99.85', 'both payments hold the day: 0.05 open and 0.10 spent');
+
+  const result = await run(['revoke', SELLER_PAY_TO], home, x402Adapters());
+  assert.equal(result.code, 0, result.err());
+  assert.deepEqual(revokedRows(home).map((row) => row.ref), [ID_A],
+    'the settled payment is history, and a revoke does not reach it');
+  assert.ok(result.out().includes(`revoked payment ${ID_A}`));
+  assert.equal(result.out().includes(`revoked payment ${ID_B}`), false);
+  assert.equal(await remainingToday(), '99.9', 'the released 0.05 is spendable again today');
 });

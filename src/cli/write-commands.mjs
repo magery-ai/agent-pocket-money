@@ -17,8 +17,8 @@ import {
 
 /**
  * The commands that change state without a send, kept out of `dispatch` so its switch
- * stays thin (§8.1). `revoke` appends one `revoked` resolution row per open send to a
- * payee; `export` copies one key file to a path the human chooses. Neither signs, and
+ * stays thin (§8.1). `revoke` appends one `revoked` resolution row per open payment to
+ * a payee; `export` copies one key file to a path the human chooses. Neither signs, and
  * neither broadcasts.
  *
  * @param {'revoke' | 'export'} command

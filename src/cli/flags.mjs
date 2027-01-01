@@ -1,5 +1,5 @@
-/** @typedef {'create' | 'import' | 'export' | 'balance' | 'receive' | 'send' | 'approve' | 'cancel' | 'pending' | 'policy' | 'revoke' | 'history' | 'status' | 'install' | 'uninstall'} Command */
-/** @typedef {'network' | 'asset' | 'to' | 'amount' | 'request' | 'keyFile' | 'out' | 'agent' | 'code' | 'cluster'} ValueKey */
+/** @typedef {'create' | 'import' | 'export' | 'balance' | 'receive' | 'send' | 'pay' | 'approve' | 'cancel' | 'pending' | 'policy' | 'revoke' | 'history' | 'status' | 'install' | 'uninstall'} Command */
+/** @typedef {'network' | 'asset' | 'to' | 'amount' | 'request' | 'method' | 'body' | 'keyFile' | 'out' | 'agent' | 'code' | 'cluster'} ValueKey */
 /**
  * @typedef {object} Flags
  * @property {boolean} help
@@ -13,6 +13,8 @@
  * @property {string | undefined} to
  * @property {string | undefined} amount
  * @property {string | undefined} request
+ * @property {string | undefined} method
+ * @property {string | undefined} body
  * @property {string | undefined} keyFile
  * @property {string | undefined} out
  * @property {string | undefined} agent
@@ -30,8 +32,8 @@ export const GLOBAL_FLAGS = {
 /** @type {Record<string, ValueKey>} */
 export const VALUE_FLAGS = {
   '--network': 'network', '--asset': 'asset', '--to': 'to', '--amount': 'amount',
-  '--request': 'request', '--key-file': 'keyFile', '--out': 'out', '--agent': 'agent', '--code': 'code',
-  '--cluster': 'cluster',
+  '--request': 'request', '--method': 'method', '--body': 'body', '--key-file': 'keyFile',
+  '--out': 'out', '--agent': 'agent', '--code': 'code', '--cluster': 'cluster',
 };
 
 /** @type {Record<string, 'json' | 'unresolved' | 'dryRun' | 'allClusters'>} */
@@ -40,7 +42,7 @@ export const BOOLEAN_FLAGS = {
   '--all-clusters': 'allClusters',
 };
 
-/** The per-command allow-list also gates `--json` to the seven §8.1 commands. */
+/** The per-command allow-list also gates `--json` to the §8.1 result commands. */
 /** @type {Record<Command, string[]>} */
 export const COMMAND_FLAGS = {
   create: ['--cluster'],
@@ -49,6 +51,7 @@ export const COMMAND_FLAGS = {
   balance: ['--network', '--json', '--cluster'],
   receive: ['--network', '--cluster'],
   send: ['--network', '--asset', '--to', '--amount', '--request', '--dry-run', '--json', '--cluster'],
+  pay: ['--request', '--method', '--body', '--json', '--cluster'],
   approve: ['--code'],
   cancel: ['--json'],
   pending: ['--json'],

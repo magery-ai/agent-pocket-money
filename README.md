@@ -54,7 +54,11 @@ The agent installs the wallet, the human sets the limit in chat, and the first p
 
 ## Paying for x402 APIs
 
-An x402 API answers `402 Payment Required` with a price. The [x402-buy and x402-sell skills](https://github.com/magery-ai/x402-buy-and-sell-skills) cover that loop: x402-buy pays per request on Base or Solana mainnet, x402-sell puts a USDC price on your own endpoint. They ship their own `~/.x402` wallet today; paying through this wallet is next on the list.
+An x402 API answers `402 Payment Required` with a price in USDC. This wallet pays it: `agent-pocket-money pay https://api.example.com/data` reads the offer, applies the same mode, the same `maxPerSend` and `maxPerDay`, and either pays or asks for a code — then prints the receipt and the body you paid for. Buying from one of these APIs no longer needs a second wallet of its own; the [x402 skills](https://github.com/magery-ai/x402-buy-and-sell-skills) remain the other half of the loop, the side that puts a USDC price on your own endpoint.
+
+It is the same money, not a second wallet. An x402 payment is one USDC amount to one address, so it lands in the same ledger, spends the same daily budget, and puts the payee on the same allowlist; the second payment to a known endpoint needs no code in `allowlist` mode. No x402 SDK is involved: the client is this package's own, built on the same four dependencies, and it speaks x402 v2 — `PAYMENT-REQUIRED`, `PAYMENT-SIGNATURE`, `PAYMENT-RESPONSE`. USDC on Base and Solana only. The signed authorization is never stored and never printed, so nothing on disk can be replayed.
+
+A refusal (`14`) means the offer is not one this wallet pays — another network, another asset, a scheme like `upto`, a zero price — and it signs nothing.
 
 ## How spending works
 
@@ -194,7 +198,7 @@ For one-off commands, `npx` works without a global install and is the default
 before you install globally:
 
 ```sh
-npx -y @magery-ai/agent-pocket-money@0.3.12 balance
+npx -y @magery-ai/agent-pocket-money@0.4.0 balance
 ```
 
 Use the global install for `agent-pocket-money install` (it must write into the
@@ -228,7 +232,8 @@ time.
   to a payee the ledger already shows; the first payment to a new one still needs
   the code. A payee becomes known once a payment to it is signed (not failed,
   expired or revoked), even if the outcome stays open; the same payee is allowed
-  for every asset on that cluster and network. `revoke <address>` takes one back.
+  for every asset on that cluster and network. `revoke <address>` takes one back, and
+  it reaches an x402 payment the seller never answered as well as a send.
   The side-by-side table is under [What you get](#what-you-get).
 - **Signed before broadcast.** The signed row is durable in the ledger before
   the network sees it. Every retry re-broadcasts the identical bytes.
@@ -261,11 +266,12 @@ Found a problem? Report it as described in [SECURITY.md](SECURITY.md).
 | `agent-pocket-money balance` | Show on-chain balances and today's remaining limits. |
 | `agent-pocket-money receive` | Show the receive address for `--network`. |
 | `agent-pocket-money send` | Send under the policy; creates an approval request in `confirm` mode. An identical send reuses it: `existing request reused` when unapproved, `already approved; run send --request <id>` when approved. `--dry-run` quotes without signing (see [How spending works](#how-spending-works)). |
+| `agent-pocket-money pay <url>` | Pay an x402 endpoint that answers `402 Payment Required` with a USDC price. Same mode, same limits, same ledger as `send`: `confirm` asks for a code, `allowlist` asks once per payee, `auto` pays inside the caps, and a refusal is `14` with nothing signed. `--method GET\|POST`, `--body <text>` (POST only), `--json`. `pay --request <id>` spends an approval. |
 | `agent-pocket-money approve <id>` | The only interactive command: type the amount to approve a request. |
 | `agent-pocket-money cancel <id>` | Cancel one pending approval request; signs nothing. |
 | `agent-pocket-money pending` | List open approval requests. It never writes a live request; expired files are unlinked lazily, which is the only filesystem effect. |
 | `agent-pocket-money policy` | Show the policy path, mode, limits, remaining budget, and exact keys. |
-| `agent-pocket-money revoke <address>` | Append a `revoked` row for every open send to that payee on the active cluster, so `allowlist` treats it as new again. Settled, failed and expired rows are untouched; nothing is signed or broadcast, and each closed send's hash is printed for `status`. |
+| `agent-pocket-money revoke <address>` | Append a `revoked` row for every open payment to that payee on the active cluster — a `signed` send or an unanswered `x402` one — so `allowlist` treats it as new again. Settled, failed and expired rows are untouched; nothing is signed or broadcast, and each closed send's hash is printed for `status`. |
 | `agent-pocket-money history` | Show ledger rows from the active cluster, oldest first; `--all-clusters` shows both with a cluster column; `--unresolved` shows only open `signed` rows. |
 | `agent-pocket-money status <hash>` | Ask the chain about one transaction. Writes nothing. |
 | `agent-pocket-money install --agent <name>` | Copy the skill into an agent's skills root. |
@@ -273,7 +279,7 @@ Found a problem? Report it as described in [SECURITY.md](SECURITY.md).
 
 Approval request ids are ULIDs: 26 characters, uppercase, for example `01M9PXX2WRKSH7EV56HREYDRY5`. Copy the id from the `send` output.
 
-`--json` is available on `balance`, `history`, `status`, `send`, `cancel`,
+`--json` is available on `balance`, `history`, `status`, `send`, `pay`, `cancel`,
 `pending`, `policy`, `revoke` and `export` for machine-readable output with stable
 field names; human output stays the default.
 
@@ -295,6 +301,7 @@ field names; human output stays the default.
 | `11` | Approval required: show the human the request id and terms; nothing signed |
 | `12` | Approval request unusable: expired, unknown, used, terms changed, or from the other cluster |
 | `13` | Too many open approval requests (limit 10); clear one or wait for expiry |
+| `14` | `pay`: the seller's offer is not one this wallet pays (network, asset, scheme, zero price, redirect); nothing signed |
 
 `11` and `12` were added instead of renumbering `0`–`10`, so an agent that
 already learned the table does not have to relearn it. `11` means "show the
@@ -304,6 +311,11 @@ the flags".
 `13` is a fixed resource bound, not a policy field. Run
 `agent-pocket-money pending`, then `agent-pocket-money cancel <id>` for requests
 you no longer want, or wait for expiry.
+
+`14` is `pay` only, and it never crosses a signature. It means the offer itself is
+unpayable here, so nothing was signed and nothing was paid; the reason is in the
+message and in `error.detail.reasons`. A `402` that comes back *after* the payment
+header was sent is not a refusal — that is `5`, an outcome this tool cannot see.
 
 ## Platforms
 
@@ -332,6 +344,10 @@ for you.
 - Every file under `src/` and `bin/` is at most 150 lines. The largest is
   exactly 150.
 - Exact dependency pins, no ranges. Four runtime dependencies in total.
+- The x402 client is written here, not imported: no x402 SDK, no schema library, no
+  build step. `viem` signs the typed data and `@solana/kit` builds the transaction,
+  and the signed authorization is never written to disk or printed — the ledger keeps
+  the terms of a payment, never the instrument that spends it.
 - The ledger is append-only, and every signed transaction is durable before it
   is broadcast.
 

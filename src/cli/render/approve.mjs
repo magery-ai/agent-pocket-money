@@ -11,6 +11,8 @@ import { clusterLabel, padAmount } from './format.mjs';
  * @property {string} remainingToday
  * @property {string} expiresAt
  * @property {string[]} [notes]
+ * @property {string} [url]
+ * @property {string} [method]
  */
 
 /**
@@ -26,6 +28,7 @@ export function renderApprovePrompt(view) {
     `request: ${view.id}`,
     `cluster: ${view.cluster}`,
     `network: ${view.network} (${clusterLabel(view.cluster, view.network)})`,
+    ...(view.url === undefined ? [] : [`pay:     ${view.method} ${view.url}`]),
     `asset:   ${view.asset}`,
     `to:      ${view.to}`,
     `amount:  ${view.amount}`,
@@ -39,13 +42,17 @@ export function renderApprovePrompt(view) {
 }
 
 /**
- * @param {{ id: string }} result
+ * The one thing an agent does next. The kind decides the command, because the approval
+ * was given to exactly one of them and running the other spends it.
+ *
+ * @param {{ id: string, kind?: 'send' | 'x402' }} result
  * @returns {string}
  */
 export function renderApproveDone(result) {
+  const command = result.kind === 'x402' ? 'pay' : 'send';
   return [
     `approved ${result.id}`,
-    `next: agent-pocket-money send --request ${result.id}`,
+    `next: agent-pocket-money ${command} --request ${result.id}`,
     '',
   ].join('\n');
 }

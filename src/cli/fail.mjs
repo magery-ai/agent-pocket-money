@@ -1,14 +1,24 @@
 import { exitCodeFor } from './exit.mjs';
-import { errorEnvelope, errorMessage, renderSendHuman, renderSendJson } from './render.mjs';
+import {
+  errorEnvelope,
+  errorMessage,
+  renderPayHuman,
+  renderPayJson,
+  renderSendHuman,
+  renderSendJson,
+} from './render.mjs';
 
 /** @typedef {import('./args.mjs').Parsed} Parsed */
 /** @typedef {import('./render/send.mjs').SendView} SendView */
+/** @typedef {import('./render/pay.mjs').PayView} PayView */
+/** @typedef {SendView | PayView} CarriedView */
 
 /**
  * Turn one failure into the §8.1 output and the exit code. Without `--json` a
- * generic failure writes nothing to stdout. A `send` failure that already
- * produced a result object carries it in `detail.result`; that result is
- * printed instead of the envelope (R17). Exits `5`, `8` and `9` also write the
+ * generic failure writes nothing to stdout. A `send` or `pay` failure that already
+ * produced a result object carries it in `detail.result`; that result is printed
+ * instead of the envelope (R17), and which renderer prints it is the result's own
+ * shape: only a pay view names a `url`. Exits `5`, `8` and `9` also write the
  * human sentence to stderr, while exit `11` stays silent (R32); `error` is
  * attached to the result object only for `8` and `9` (R30). `--debug` adds the
  * stack to stderr and never changes the exit code (R12).
@@ -27,12 +37,10 @@ export function reportError(error, parsed, stdout, stderr) {
     : {};
   const flags = parsed?.flags ?? fallback.partial?.flags;
   const jsonAllowed = parsed === undefined ? fallback.jsonAllowed === true : parsed.flags.json;
-  const sendView = sendResultOf(error);
-  if (sendView !== null) {
-    const view = code === 8 || code === 9 ? { ...sendView, error } : sendView;
-    stdout(flags?.json === true
-      ? `${JSON.stringify(renderSendJson(view))}\n`
-      : renderSendHuman(view));
+  const carried = carriedResult(error);
+  if (carried !== null) {
+    const view = code === 8 || code === 9 ? { ...carried, error } : carried;
+    stdout(flags?.json === true ? `${JSON.stringify(carriedJson(view))}\n` : carriedHuman(view));
     if (code === 5 || code === 8 || code === 9) stderr(`${errorMessage(error)}\n`);
     debugStack(error, flags, stderr);
     return code;
@@ -43,6 +51,33 @@ export function reportError(error, parsed, stdout, stderr) {
   stderr(`${errorMessage(error)}\n`);
   debugStack(error, flags, stderr);
   return code;
+}
+
+/**
+ * @param {CarriedView} view
+ * @returns {Record<string, unknown>}
+ */
+function carriedJson(view) {
+  return isPay(view) ? renderPayJson(view) : renderSendJson(view);
+}
+
+/**
+ * @param {CarriedView} view
+ * @returns {string}
+ */
+function carriedHuman(view) {
+  return isPay(view) ? renderPayHuman(view) : renderSendHuman(view);
+}
+
+/**
+ * A send result never names an endpoint, so `url` alone tells the two flows apart, and
+ * neither renderer has to know about the other.
+ *
+ * @param {CarriedView} view
+ * @returns {view is PayView}
+ */
+function isPay(view) {
+  return 'url' in view;
 }
 
 /**
@@ -59,13 +94,13 @@ function debugStack(error, flags, stderr) {
 
 /**
  * @param {unknown} error
- * @returns {SendView | null}
+ * @returns {CarriedView | null}
  */
-function sendResultOf(error) {
+function carriedResult(error) {
   if (error === null || typeof error !== 'object') return null;
   const detail = /** @type {{ detail?: unknown }} */ (error).detail;
   if (detail === null || typeof detail !== 'object' || !('result' in detail)) return null;
   const result = /** @type {{ result?: unknown }} */ (detail).result;
   if (result === null || typeof result !== 'object') return null;
-  return /** @type {SendView} */ (result);
+  return /** @type {CarriedView} */ (result);
 }
