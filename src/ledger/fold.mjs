@@ -10,6 +10,7 @@ import { InternalError } from '../shared/errors.mjs';
 /** @typedef {import('./schema.mjs').RowState} RowState */
 /** @typedef {SignedRow | X402Row} TermsRow */
 /** @typedef {import('../net/cluster.mjs').Cluster} Cluster */
+/** `open` also holds an expired `x402` row's amount: not provably unpaid. See `fold`. */
 /** @typedef {{ settled: bigint, open: bigint }} Totals */
 /** @typedef {{ [network: string]: { [asset: string]: Totals } }} ByAsset */
 
@@ -31,11 +32,13 @@ export function isTerms(row) {
 }
 
 /**
- * Pure reservation fold. Open terms rows reserve, settled rows keep their
- * amount on the signed day, and failed/expired/revoked release. A state is
- * `'settled' | 'failed' | 'expired' | 'revoked' | 'open'`; only rows signed on
- * `utcDay(now)` and belonging to the active cluster contribute to `byAsset`;
- * `stateOf` and `openRows` are global.
+ * Pure reservation fold. Open terms rows reserve, settled rows keep their amount on
+ * the signed day, and failed/revoked release, as does the expiry of a `signed` row —
+ * that transaction is one this wallet broadcast and can look up. The expiry of an
+ * `x402` row keeps its amount counted for the day: the seller may have redeemed the
+ * authorization and no chain can be asked here. States are `settled`, `failed`,
+ * `expired`, `revoked` or `open`; only rows signed on `utcDay(now)` on the active
+ * cluster contribute to `byAsset`, while `stateOf` and `openRows` stay global.
  *
  * @param {Row[]} rows
  * @param {Date} now
@@ -72,6 +75,7 @@ export function fold(rows, now, cluster) {
     const totals = byAsset[row.network][row.asset];
     if (state === 'settled') totals.settled += units(row);
     else if (state === 'open') totals.open += units(row);
+    else if (state === 'expired' && row.type === 'x402') totals.open += units(row);
   }
   return { stateOf, openRows, byAsset };
 }

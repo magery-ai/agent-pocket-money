@@ -17,8 +17,8 @@ import { expiredRow, failedRow, settledRow } from './schema.mjs';
  * The lazy resolution pass (§11.3): under the state-wide lock, ask the chain
  * about every still-open `signed` row and append exactly one resolution row
  * where the chain now answers. An open `x402` row gets no chain call — its
- * transaction is the seller's to broadcast — and is released by its window.
- * Append-only and idempotent: rows already resolved by a prior pass are no
+ * transaction is the seller's to broadcast — and only its own window resolves
+ * it. Append-only and idempotent: rows already resolved by a prior pass are no
  * longer open, so they are never resolved twice. Only writes call this; no
  * read-only command does.
  *
@@ -68,8 +68,10 @@ async function chainFor(row, adapters, now) {
  * An x402 row is never asked about on a chain (design: x402 §5). The seller built
  * and broadcast the transaction, and their settlement header is the only answer
  * this wallet gets; `pay` records that itself. A pass sees an unanswered row, so
- * time resolves it: once `validBefore` has passed the payment can no longer be
- * redeemed, and the reservation is released as `expired`.
+ * time resolves it: once `validBefore` has passed this client stops treating the
+ * payment as redeemable and appends `expired`, which takes the row out of the open
+ * set. The amount is not given back — `fold` keeps it in that day's total, because
+ * the seller may have redeemed it and there is nothing here to ask (x402 §11).
  *
  * @param {X402Row} row
  * @param {Date} now

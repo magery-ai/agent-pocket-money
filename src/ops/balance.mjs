@@ -23,10 +23,12 @@ const CLOSED_REMAINING = '0.00';
 
 /**
  * Read-only balance view (§8.1, §11.3): per funded network and asset, the
- * canonical on-chain balance and the remaining `maxPerDay`, plus one note per
- * open `signed` row so a reduced limit is never unexplained. No lock, no write,
- * no resolution, no signing or broadcasting. Ruling R11: a closed limit is
- * exactly `'0.00'`, `closed: true`, and `resetsIn: null`.
+ * canonical on-chain balance and the remaining `maxPerDay`, plus one note per open
+ * row — a `signed` send or an `x402` payment — so a reduced limit is explained as
+ * far as an open row can explain it. A resolved row is never noted: a settled one is
+ * money spent, and an expired `x402` one keeps counting for the day unexplained
+ * (design: x402 §11). No lock, no write, no resolution, no signing or broadcasting.
+ * Ruling R11: a closed limit is exactly `'0.00'`, `closed: true`, and `resetsIn: null`.
  *
  * @param {{ home: string, adapters: Adapters, now?: Date, cluster: Cluster }} args
  * @returns {Promise<BalanceView>}
@@ -92,7 +94,8 @@ async function assetViews(network, address, policy, byAsset, adapters, now) {
  * The §8.1 unresolved-payment note, one per open row in fold order. The amount is
  * re-rendered with the adapter's own decimals (never hardcoded). A send gives the
  * hash to ask `status` about; an x402 payment has no hash to ask about, so it gives
- * the instant it stops holding the limit.
+ * the instant its window ends — and that instant does not free the amount, which
+ * keeps counting against the day (design: x402 §11).
  *
  * @param {TermsRow} row
  * @param {Adapters} adapters

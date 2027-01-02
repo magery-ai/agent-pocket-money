@@ -6,6 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2027-01-02
+
+### Changed
+
+- **A behaviour change to the daily limit, not a wording change.** An expired `x402`
+  payment keeps its amount counted against `maxPerDay` until the UTC day ends. Past
+  `validBefore` the row is still recorded `expired`, still leaves the open set, and
+  `history --unresolved` still stops listing it; what no longer happens is that its
+  amount comes back for the rest of that day. A `signed` send that expires releases
+  exactly as before, because that transaction is one this wallet broadcast and can
+  look up. Nothing else about the guard moved: same exit `4`, same `key:
+  <network>.<asset>.maxPerDay`, same three-open-rows bound, same policy file.
+- **The docs say the above.** SKILL §10 and §11, the `balance` section's note about
+  what its notes cannot explain, and
+  `notes/specs/2027-01-01-x402-design.md` rev 3 (§5 fold rule, §11 honest limits, §14
+  review item 12).
+
+### Fixed
+
+- ClawHub's A.I.G finding on 0.4.3, `T09` "Unconfirmed x402 settlement is removed
+  from daily spending after authorization expiry", and the matching ClawScan
+  `purpose_capability` concern. A seller who redeemed an authorization and stayed
+  silent used to free its amount, so the next `pay` could spend past `maxPerDay` on
+  money the wallet had already given away. 0.4.2 and 0.4.3 documented that; this
+  release makes the finding false instead.
+
 ## [0.4.3] - 2027-01-02
 
 ### Changed

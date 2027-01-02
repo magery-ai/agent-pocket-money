@@ -82,8 +82,10 @@ function spentFailure(row, view, answer) {
 }
 
 /**
- * The row is closed without ever having been paid: the window passed or a human revoked it.
- * Nothing is signed for it, and no retry exists — the money never left.
+ * The row is closed: the window passed or a human revoked it. Nothing is signed for
+ * it now, and no retry exists. Whether the money left is not knowable here — a
+ * silent seller may have redeemed an `x402` authorization, and `fold` keeps that
+ * amount counted against its day for exactly that reason (design: x402 §11).
  *
  * @param {X402Row} row @param {string} id @param {Row} answer @returns {never}
  */

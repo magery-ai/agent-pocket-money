@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fold, knownPayees, spentToday } from '../../src/ledger/fold.mjs';
-import { signedRow } from '../../src/ledger/schema.mjs';
+import { signedRow, x402Row } from '../../src/ledger/schema.mjs';
 import { InternalError } from '../../src/shared/errors.mjs';
 
 /**
@@ -22,17 +22,46 @@ const signed = (id, day, amount) => ({ v: 1, id, type: 'signed', ts: `${day}T23:
 const signedWith = (id, day, amount, overrides = {}) => ({ ...signed(id, day, amount), ...overrides });
 
 /**
+ * An `x402` terms row: an authorization this wallet signed for a seller to broadcast. No transaction
+ * of ours, so no chain to ask about it — which is what these tests are about. Ids are ULIDs because
+ * `x402Row` runs the same validator the ledger does.
+ *
+ * @param {string} letter
+ * @param {string} day
+ * @param {string} amount
+ * @param {Partial<import('../../src/ledger/schema.mjs').X402Fields>} [overrides]
+ * @returns {import('../../src/ledger/schema.mjs').X402Row}
+ */
+const x402 = (letter, day, amount, overrides = {}) => x402Row({
+  id: `01${'A'.repeat(23)}${letter}`,
+  ts: `${day}T23:59:00.000Z`,
+  day,
+  cluster: 'testnet',
+  network: 'base',
+  asset: 'USDC',
+  amount,
+  to: `0x${'ab'.repeat(20)}`,
+  fee: '0',
+  feeAsset: 'ETH',
+  host: 'api.example.com',
+  url: 'https://api.example.com/premium',
+  validBefore: `${day}T23:59:30.000Z`,
+  ...overrides,
+});
+
+/**
  * @param {string} id
  * @param {'settled' | 'failed' | 'expired' | 'revoked'} type
  * @param {string} ref
+ * @param {string} [reason]
  * @returns {import('../../src/ledger/schema.mjs').ResolutionRow}
  */
-function resolution(id, type, ref) {
+function resolution(id, type, ref, reason = 'blockhash expired') {
   const ts = '2026-12-12T00:01:00.000Z';
   if (type === 'settled') return { v: 1, id, type: 'settled', ts, ref, hash: 'h' };
   if (type === 'failed') return { v: 1, id, type: 'failed', ts, ref, error: 'x' };
   if (type === 'revoked') return { v: 1, id, type: 'revoked', ts, ref, reason: 'payee revoked' };
-  return { v: 1, id, type: 'expired', ts, ref, reason: 'blockhash expired' };
+  return { v: 1, id, type: 'expired', ts, ref, reason };
 }
 
 /** @param {string} day @returns {Date} */
@@ -86,6 +115,35 @@ test('expired releases the reservation on the signed day', () => {
   assert.equal(result.byAsset.solana.USDC.settled, 0n);
   assert.equal(result.byAsset.solana.USDC.open, 0n);
   assert.deepEqual(result.openRows, []);
+});
+
+/**
+ * The asymmetry is the point: a signed row this wallet broadcast can be looked up, so its expiry is a
+ * fact and its money comes back. An x402 authorization cannot be asked about at all, so an expired one
+ * is only this client's clock, and the cost of guessing wrong is spending past maxPerDay.
+ */
+test('an expired x402 row leaves the open set but stays counted for its day', () => {
+  const row = x402('A', '2026-12-11', '1.25');
+  const rows = [row, resolution('E1', 'expired', row.id, 'x402-window-passed')];
+  const sameDay = fold(rows, at('2026-12-11'), 'testnet');
+  assert.equal(sameDay.stateOf.get(row.id), 'expired');
+  assert.deepEqual(sameDay.openRows, [], 'it is no longer an open row');
+  assert.deepEqual(sameDay.byAsset.base.USDC, { settled: 0n, open: 1_250_000n });
+  assert.equal(spentToday(sameDay.byAsset, 'base', 'USDC'), 1_250_000n,
+    'the seller may have redeemed it, and there is no chain for this client to ask');
+
+  const nextDay = fold(rows, at('2026-12-12'), 'testnet');
+  assert.equal(spentToday(nextDay.byAsset, 'base', 'USDC'), 0n, 'the utc day ends and the budget returns');
+});
+
+test('a failed or revoked x402 row releases its amount', () => {
+  const refused = x402('A', '2026-12-11', '1.00');
+  const failed = fold([refused, resolution('F1', 'failed', refused.id)], at('2026-12-11'), 'testnet');
+  assert.equal(spentToday(failed.byAsset, 'base', 'USDC'), 0n, 'the seller said no');
+
+  const closed = x402('B', '2026-12-11', '1.00');
+  const revoked = fold([closed, resolution('R1', 'revoked', closed.id)], at('2026-12-11'), 'testnet');
+  assert.equal(spentToday(revoked.byAsset, 'base', 'USDC'), 0n, 'a human closed the row');
 });
 
 test('the last resolution for a signed row wins deterministically', () => {

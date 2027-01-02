@@ -58,8 +58,10 @@ async function ask(prompt, view) {
 /**
  * One §8.1 note per open terms row on the request's own network and asset, in fold
  * order. A send points at `status`, which can resolve it; an x402 payment names the
- * instant it stops being money, because no chain lookup will ever answer for it.
- * Rows elsewhere do not change the printed remaining limit, so they would mislead.
+ * instant its window ends, because no chain lookup will ever answer for it — and
+ * past that instant its amount keeps counting against the day with no note, because
+ * the row is no longer open. Rows elsewhere do not change the printed remaining
+ * limit, so they would mislead.
  *
  * @param {TermsRow[]} openRows
  * @param {string} cluster

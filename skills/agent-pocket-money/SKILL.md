@@ -45,7 +45,7 @@ Run this before anything else:
 
 ```sh
 node --version   # must be v22.18.0 or newer
-npx -y @magery-ai/agent-pocket-money@0.4.3 --version
+npx -y @magery-ai/agent-pocket-money@0.5.0 --version
 ```
 
 `npx` is the default way to run a command before a global install exists: it
@@ -58,7 +58,7 @@ honestly: this package executes code with the agent's filesystem and network
 privileges, so the approval is meaningful. Version pinning prevents drift between
 calls; it is not a trust decision about the publisher.
 
-Whether you run `npx -y @magery-ai/agent-pocket-money@0.4.3` or a global
+Whether you run `npx -y @magery-ai/agent-pocket-money@0.5.0` or a global
 `agent-pocket-money`, global flags go before the command, not after it:
 `--help` (usage, exit `0`) and `--debug <command> ...` (stack traces to stderr
 only, never key material or raw bytes). After the command these flags are
@@ -75,7 +75,7 @@ Only an old or missing Node is a stop.
 
 Removal is covered at the end of this document.
 
-`npx -y @magery-ai/agent-pocket-money@0.4.3 <command>` runs any command without
+`npx -y @magery-ai/agent-pocket-money@0.5.0 <command>` runs any command without
 a global install, including `create`. The global install is the steady path and
 the only one that can place the skill into an agent's skills root:
 
@@ -404,7 +404,11 @@ limit. A closed limit prints `0.00 / 0.00 left (closed)`.
 
 When open `signed` rows exist, the block ends with the same note `approve`
 prints: `note: 1 unresolved send holds 0.50 of today's limit; run status <hash>`.
-The remaining number is explained, never silently lowered.
+An open `x402` payment prints the same note, with the instant its window ends
+instead of a hash. The remaining number is explained, never silently lowered —
+with one thing the notes cannot show: an `x402` row past `validBefore` is no
+longer open, so it earns no note, and its amount still counts against the day
+until the UTC day turns (§10).
 
 ### receive
 
@@ -918,12 +922,14 @@ An x402 payment that answers exit `5` follows the same rule with one difference:
 there is no transaction of ours to look up. `pay` signs an authorization and sends it
 to the seller, and the seller broadcasts it, so `status <hash>` only helps when the
 seller's settlement named a hash. Do not pay the endpoint a second time: the row is
-open, it reserves the amount until `validBefore`, and it is in
-`agent-pocket-money history --unresolved`. The next `pay` to the same terms refuses
-while three rows are open. Past `validBefore` this client will not treat the row as
-redeemable any more, and it never asks the chain whether the seller redeemed it: the
-next `pay` or `send` records it as `expired`, so it leaves the open set and its amount
-stops counting against today's `maxPerDay`. An expiry is not proof that nothing was
+open, it reserves the amount, and `agent-pocket-money history --unresolved` lists it.
+The next `pay` to the same terms refuses while three rows are open.
+Past `validBefore` this client will not treat the row as redeemable any more, and it
+never asks the chain whether the seller redeemed it: the next `pay` or `send` records
+it as `expired`, so it leaves the open set and `history --unresolved` stops listing
+it. Its amount goes on counting against today's `maxPerDay` until that UTC day ends,
+because the seller may have redeemed the authorization and there is no chain here to
+ask about it; the next UTC day frees it. An expiry is not proof that nothing was
 paid; it is this client's clock, and on Solana the blockhash, not `validBefore`, is
 what really ends the row. Tell the human the url, the amount and `validBefore`.
 
@@ -965,7 +971,11 @@ What `pay` does not do, said plainly too:
 - The window is the seller's, and only Solana shortens it. An unanswered `pay` reserves its amount
   against `maxPerDay` for the whole offer window: up to ninety seconds on Solana, where the blockhash
   is the real bound, and up to ten minutes on Base, which is the largest offer this client accepts. A
-  human consents to the amount, the payee and the endpoint, not to that number.
+  human consents to the amount, the payee and the endpoint, not to that number. An unanswered `pay`
+  keeps that amount counted after the window too: once `validBefore` passes it stays in today's
+  `maxPerDay` until the UTC day ends, because an expiry is this client's clock and not proof that
+  nothing was paid. A `send` whose transaction never lands is the exception — its expiry frees the
+  money, because a send is a transaction this wallet broadcast and can look up.
 - A `settled` outcome is the seller's word. `pay` records the hash the seller
   returns and does not verify it on chain, because the seller paid for that
   settlement. An unanswered payment stays open until `validBefore`, and after that it

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { appendRow, readRows } from '../../src/ledger/append.mjs';
 import { approvePending } from '../../src/ledger/pending.mjs';
-import { signedRow, settledRow, x402Row } from '../../src/ledger/schema.mjs';
+import { expiredRow, signedRow, settledRow, x402Row } from '../../src/ledger/schema.mjs';
 import { ledgerPath } from '../../src/shared/paths.mjs';
 import { runDispatch } from '../helpers/dispatch-run.mjs';
 import {
@@ -49,9 +49,10 @@ function json(out) {
 
 /**
  * One open x402 row, as `pay` would have written it an hour ago: it holds the day and, with
- * two more of them, the three-open-rows bound.
+ * two more of them, the three-open-rows bound. `validBefore` is overridable so a test can
+ * describe a window that really has passed by the fixed clock.
  *
- * @param {string} home @param {string} amount @param {{ id?: string }} [over]
+ * @param {string} home @param {string} amount @param {{ id?: string, validBefore?: string }} [over]
  */
 function openRow(home, amount, over = {}) {
   const id = over.id ?? `01${'X'.repeat(24)}`;
@@ -67,7 +68,7 @@ function openRow(home, amount, over = {}) {
     feeAsset: 'ETH',
     host: HOST,
     url: PAY_URL,
-    validBefore: `${DAY}T12:30:00.000Z`,
+    validBefore: over.validBefore ?? `${DAY}T12:30:00.000Z`,
   }));
 }
 
@@ -174,6 +175,49 @@ test('a payment that settled today leaves nothing for the next one', async () =>
   const second = await pay(home, [PAY_URL], [priced(), settled()]);
   assert.equal(second.code, 4);
   assert.equal(second.seller.calls.length, 1, 'the second payment is never asked for');
+});
+
+/**
+ * A silent seller is not a refund (design: x402 §5, §11). Once the window passes the row leaves
+ * `openRows` and `history --unresolved`, but its amount stays in today's total, so a 5 USDC day
+ * spent on an unanswered authorization is a closed day. A signed send releases on expiry instead:
+ * that transaction is one this wallet broadcast and can look up (`tests/adversarial/reservation.test.js`).
+ */
+test('an expired x402 payment keeps today\'s limit spent until the utc day turns', async () => {
+  const base = { ...OPEN_POLICY.base, USDC: { maxPerSend: '10', maxPerDay: '5' } };
+  const home = wallet({ mode: 'auto', base });
+  const id = '01AAAAAAAAAAAAAAAAAAAAAAAA';
+  openRow(home, '5.00', { id, validBefore: `${DAY}T11:04:00.000Z` });
+  appendRow(home, expiredRow({
+    id: '01AAAAAAAAAAAAAAAAAAAAAAAB', ts: `${DAY}T11:05:00.000Z`, ref: id, reason: 'x402-window-passed',
+  }));
+
+  const today = await pay(home, [PAY_URL], [priced(), settled()]);
+  assert.equal(today.code, 4);
+  assert.match(today.err, /exceeds the daily limit/);
+  assert.match(today.err, /key: base\.USDC\.maxPerDay/);
+  assert.equal(today.seller.calls.length, 1, 'the guard runs before the signature');
+  assert.deepEqual(readRows(home).map((row) => row.type), ['x402', 'expired'], 'the refused run adds no row');
+
+  const tomorrow = await pay(home, [PAY_URL], [priced(), settled()], {
+    now: new Date(NOW.getTime() + 86_400_000),
+  });
+  assert.equal(tomorrow.code, 0, 'a new utc day, a new budget');
+  assert.match(tomorrow.out, /^paid: 0\.05 USDC/m);
+});
+
+test('a settled x402 payment and an expired one cost today the same', async () => {
+  const base = { ...OPEN_POLICY.base, USDC: { maxPerSend: '10', maxPerDay: '5' } };
+  const home = wallet({ mode: 'auto', base });
+  const id = '01AAAAAAAAAAAAAAAAAAAAAAAA';
+  openRow(home, '5.00', { id });
+  appendRow(home, settledRow({
+    id: '01AAAAAAAAAAAAAAAAAAAAAAAB', ts: `${DAY}T11:05:00.000Z`, ref: id, hash: `0x${'88'.repeat(32)}`,
+  }));
+
+  const again = await pay(home, [PAY_URL], [priced(), settled()]);
+  assert.equal(again.code, 4);
+  assert.match(again.err, /key: base\.USDC\.maxPerDay/);
 });
 
 test('a balance below the price is exit 6 and says what to top up', async () => {

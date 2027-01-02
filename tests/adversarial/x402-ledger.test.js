@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { appendRow, readRows } from '../../src/ledger/append.mjs';
-import { fold, isTerms, knownPayees } from '../../src/ledger/fold.mjs';
+import { fold, isTerms, knownPayees, spentToday } from '../../src/ledger/fold.mjs';
 import { resolve } from '../../src/ledger/resolve.mjs';
 import {
   expiredRow, failedRow, revokedRow, settledRow, signedRow, x402Row,
@@ -35,6 +35,8 @@ const ID = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
 const OTHER = '01ARZ3NDEKTSV4RRFFQ69G5FAW';
 const RES = '01ARZ3NDEKTSV4RRFFQ69G5FAX';
 const THIRD = '01ARZ3NDEKTSV4RRFFQ69G5FAY';
+const EXPIRED_ID = '01ARZ3NDEKTSV4RRFFQ69G5FBA';
+const REVOKED_ID = '01ARZ3NDEKTSV4RRFFQ69G5FBB';
 const SELLER = '0x5aaeb6053f3e94c9b9a09f33669435e7ef1beaed';
 const MERCHANT = '5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1';
 const HOST = 'api.example.com';
@@ -103,25 +105,34 @@ test('a settled x402 row stops reserving and keeps its amount on its own day', (
     'an endpoint that was paid is a known payee');
 });
 
-test('failed, expired and revoked resolutions release an x402 reservation', (t) => {
+test('failed and revoked release an x402 reservation; expired keeps it spent for the day', (t) => {
   const home = makeHome();
   t.after(() => removeHome(home));
   appendRow(home, terms());
   appendRow(home, terms({ id: OTHER, network: 'solana', feeAsset: 'SOL', to: MERCHANT }));
+  appendRow(home, terms({ id: THIRD, network: 'solana', feeAsset: 'SOL', to: MERCHANT }));
   appendRow(home, failedRow({ id: RES, ts: NOW.toISOString(), ref: ID, error: 'settlement-failed' }));
   appendRow(home, expiredRow({
-    id: '01ARZ3NDEKTSV4RRFFQ69G5FAY', ts: WINDOW, ref: OTHER, reason: 'x402-window-passed',
+    id: EXPIRED_ID, ts: WINDOW, ref: OTHER, reason: 'x402-window-passed',
   }));
   appendRow(home, revokedRow({
-    id: '01ARZ3NDEKTSV4RRFFQ69G5FAZ', ts: NOW.toISOString(), ref: OTHER, reason: 'manual',
+    id: REVOKED_ID, ts: NOW.toISOString(), ref: THIRD, reason: 'manual',
   }));
 
   const state = fold(readRows(home), NOW, 'testnet');
   assert.equal(state.openRows.length, 0);
-  assert.deepEqual(state.byAsset.base.USDC, { settled: 0n, open: 0n });
-  assert.deepEqual(state.byAsset.solana.USDC, { settled: 0n, open: 0n });
+  assert.equal(state.stateOf.get(OTHER), 'expired');
+  assert.deepEqual(state.byAsset.base.USDC, { settled: 0n, open: 0n }, 'the seller refused, so it is free');
+  assert.deepEqual(state.byAsset.solana.USDC, { settled: 0n, open: USDC },
+    'a revoked row releases; an expired one may have been redeemed and no chain can be asked');
   assert.deepEqual([...knownPayees(readRows(home), 'testnet', 'base')], [],
     'a payment that did not happen teaches the allowlist nothing');
+  assert.deepEqual([...knownPayees(readRows(home), 'testnet', 'solana')], [],
+    'money still counted is not trust: an expired row makes no payee known');
+
+  const nextDay = new Date(NOW.getTime() + 86_400_000);
+  assert.deepEqual(fold(readRows(home), nextDay, 'testnet').byAsset.solana.USDC,
+    { settled: 0n, open: 0n }, 'the utc day ends and the amount is free again');
 });
 
 test('resolve never asks a chain about an x402 row and expires it only past its window', async (t) => {
@@ -143,8 +154,14 @@ test('resolve never asks a chain about an x402 row and expires it only past its 
   assert.deepEqual(rows[1], {
     v: 1, id: rows[1].id, type: 'expired', ts: at.toISOString(), ref: ID, reason: 'x402-window-passed',
   });
-  assert.equal(fold(rows, at, 'testnet').stateOf.get(ID), 'expired');
-  assert.deepEqual(fold(rows, at, 'testnet').byAsset.base.USDC, { settled: 0n, open: 0n });
+  const after = fold(rows, at, 'testnet');
+  assert.equal(after.stateOf.get(ID), 'expired');
+  assert.deepEqual(after.openRows, [], 'the window passed, so it is no longer an open row');
+  assert.deepEqual(after.byAsset.base.USDC, { settled: 0n, open: USDC });
+  assert.equal(spentToday(after.byAsset, 'base', 'USDC'), USDC,
+    'the expiry is only this client\'s clock, so the amount stays spent for the day');
+  assert.equal(spentToday(fold(rows, new Date(at.getTime() + 86_400_000), 'testnet').byAsset, 'base', 'USDC'), 0n,
+    'and it is free again once that utc day is over');
 
   await resolve(home, adapters, new Date(at.getTime() + 60_000), 'testnet');
   assert.equal(readRows(home).length, 2, 'a resolved row is never resolved twice');
