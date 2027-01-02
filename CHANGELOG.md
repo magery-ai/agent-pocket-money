@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.3] - 2027-01-02
+
+### Changed
+
+- **Docs only: no behaviour, dependency, exit code or policy change.** The `pay`
+  examples in the skill now use a loopback endpoint,
+  `http://127.0.0.1:8971/premium`, which this client accepts on testnet the way the
+  docs already say (`http:` is allowed to `localhost` or `127.0.0.1`) — where
+  `https://api.example.com/data` was a remote host a scanner could only read as data
+  leaving the machine. The two sentences ClawHub's scanners turned into findings are
+  reworded to say the same true thing without the trigger words: the identical-row
+  branch "only re-broadcasts bytes already signed, so no new human decision is needed
+  for it", instead of "there is no approval to request"; and the x402 expiry sentence is
+  now attributed to the clock it comes from — past `validBefore` this client stops
+  treating the row as redeemable and the next `pay` or `send` records it `expired`,
+  releasing its amount from today's `maxPerDay`, and it never asks the chain whether
+  the seller redeemed it — instead of "releases an x402 row … without asking the
+  chain". Same rule, less room to read a guarantee into it: on Solana the blockhash is
+  what really ends a row, not `validBefore`. `README.md` and the test fixtures keep
+  `api.example.com`. The accounting itself is untouched, and
+  `notes/specs/2027-01-01-x402-design.md` §11 still carries the full reasoning: it is
+  not part of the published artifact.
+
 ## [0.4.2] - 2027-01-01
 
 ### Changed

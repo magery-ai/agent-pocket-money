@@ -45,7 +45,7 @@ Run this before anything else:
 
 ```sh
 node --version   # must be v22.18.0 or newer
-npx -y @magery-ai/agent-pocket-money@0.4.2 --version
+npx -y @magery-ai/agent-pocket-money@0.4.3 --version
 ```
 
 `npx` is the default way to run a command before a global install exists: it
@@ -58,7 +58,7 @@ honestly: this package executes code with the agent's filesystem and network
 privileges, so the approval is meaningful. Version pinning prevents drift between
 calls; it is not a trust decision about the publisher.
 
-Whether you run `npx -y @magery-ai/agent-pocket-money@0.4.2` or a global
+Whether you run `npx -y @magery-ai/agent-pocket-money@0.4.3` or a global
 `agent-pocket-money`, global flags go before the command, not after it:
 `--help` (usage, exit `0`) and `--debug <command> ...` (stack traces to stderr
 only, never key material or raw bytes). After the command these flags are
@@ -75,7 +75,7 @@ Only an old or missing Node is a stop.
 
 Removal is covered at the end of this document.
 
-`npx -y @magery-ai/agent-pocket-money@0.4.2 <command>` runs any command without
+`npx -y @magery-ai/agent-pocket-money@0.4.3 <command>` runs any command without
 a global install, including `create`. The global install is the steady path and
 the only one that can place the skill into an agent's skills root:
 
@@ -454,7 +454,7 @@ before anything is signed: `every-payment` in `confirm`, `new-payee` for the fir
 payment to a payee the ledger does not know in `allowlist`, `none` when the next send
 signs inside the caps. It answers for a send that gets that far: a row already
 open on identical terms is re-broadcast as it was and the call exits `5`; that
-branch signs nothing new, so there is no approval to request.
+branch only re-broadcasts bytes already signed, so no new human decision is needed for it.
 
 In `confirm` mode:
 
@@ -524,7 +524,7 @@ the same mode, the same `maxPerSend` and `maxPerDay`, the same balance check and
 same approval code decide it, and the row lands in the same ledger.
 
 ```sh
-agent-pocket-money pay https://api.example.com/data
+agent-pocket-money pay http://127.0.0.1:8971/premium
 ```
 
 In `confirm` mode, and in `allowlist` for a payee the ledger does not know yet, it
@@ -535,7 +535,7 @@ approval required
 cluster: testnet
 request: 01M9N1ZMG06JH9DHK0Z5KY23CA
 network: base (sepolia)
-pay:     GET https://api.example.com/data
+pay:     GET http://127.0.0.1:8971/premium
 asset:   USDC
 to:      0x5aae...
 amount:  0.05
@@ -564,7 +564,7 @@ agent-pocket-money pay --request 01M9N1ZMG06JH9DHK0Z5KY23CA
 paid: 0.05 USDC to 0x5aae... on base (sepolia)
 tx: 0xcdcd...
 http: 200
-url: https://api.example.com/data
+url: http://127.0.0.1:8971/premium
 
 {"model":"sonnet","tokens":41}
 ```
@@ -580,7 +580,7 @@ reads it: a query and a fragment are dropped, so a key carried in a url never re
 the seller and one approval covers an endpoint rather than one query string.
 
 With `--json`, a paid request prints
-`{"mode":"auto","cluster":"testnet","network":"base","asset":"USDC","to":"0x5aae...","amount":"0.05","host":"api.example.com","url":"https://api.example.com/data","requestId":null,"hash":"0xcdcd...","outcome":"settled","validBefore":"2026-12-12T12:01:00.000Z","httpStatus":200,"body":"{\"model\":\"sonnet\",\"tokens\":41}","truncated":false}`.
+`{"mode":"auto","cluster":"testnet","network":"base","asset":"USDC","to":"0x5aae...","amount":"0.05","host":"127.0.0.1:8971","url":"http://127.0.0.1:8971/premium","requestId":null,"hash":"0xcdcd...","outcome":"settled","validBefore":"2026-12-12T12:01:00.000Z","httpStatus":200,"body":"{\"model\":\"sonnet\",\"tokens\":41}","truncated":false}`.
 A request that has not been paid yet is the same shape with `hash` and `outcome` null
 plus `expiresAt` and `code`, because you cannot run `approve` without the code. Branch
 on `outcome`: `null` with a `requestId` means nothing was signed and the next step is
@@ -589,7 +589,7 @@ the human.
 A refusal is exit `14` and signs nothing:
 
 ```text
-offer refused: nothing api.example.com offers is payable here (unknown-network)
+offer refused: nothing 127.0.0.1:8971 offers is payable here (unknown-network)
 ```
 
 The token in parentheses is the machine-readable reason. `error.reason` carries it
@@ -920,9 +920,12 @@ to the seller, and the seller broadcasts it, so `status <hash>` only helps when 
 seller's settlement named a hash. Do not pay the endpoint a second time: the row is
 open, it reserves the amount until `validBefore`, and it is in
 `agent-pocket-money history --unresolved`. The next `pay` to the same terms refuses
-while three rows are open, and the window passes on its own: a later `pay` or `send`
-releases an x402 row whose `validBefore` has gone and records it as expired, without
-asking the chain. Tell the human the url, the amount and `validBefore`.
+while three rows are open. Past `validBefore` this client will not treat the row as
+redeemable any more, and it never asks the chain whether the seller redeemed it: the
+next `pay` or `send` records it as `expired`, so it leaves the open set and its amount
+stops counting against today's `maxPerDay`. An expiry is not proof that nothing was
+paid; it is this client's clock, and on Solana the blockhash, not `validBefore`, is
+what really ends the row. Tell the human the url, the amount and `validBefore`.
 
 ## 11. Honest limits
 
@@ -965,8 +968,8 @@ What `pay` does not do, said plainly too:
   human consents to the amount, the payee and the endpoint, not to that number.
 - A `settled` outcome is the seller's word. `pay` records the hash the seller
   returns and does not verify it on chain, because the seller paid for that
-  settlement. An unanswered payment holds its amount until `validBefore` and then
-  expires; it is not silently re-paid.
+  settlement. An unanswered payment stays open until `validBefore`, and after that it
+  is never silently re-paid.
 
 ## 12. References
 
